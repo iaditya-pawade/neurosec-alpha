@@ -1,0 +1,122 @@
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100vh;
+  background-color: #f4f7f6;
+  margin: 0;
+  padding-top: 50px;
+}
+
+.container {
+  text-align: center;
+  background-color: white;
+  padding: 40px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  width: 90%;
+  max-width: 500px;
+}
+
+h1 {
+  color: #333;
+}
+
+input[type="file"] {
+  display: block;
+  margin: 20px auto;
+  border: 2px dashed #ccc;
+  padding: 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  width: 90%;
+}
+
+button {
+  background-color: #007bff;
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+button:hover {
+  background-color: #0056b3;
+}
+
+button:disabled {
+  background-color: #aaa;
+  cursor: not-allowed;
+}
+
+.loader {
+  border: 4px solid #f3f3f3;
+  border-radius: 50%;
+  border-top: 4px solid #3498db;
+  width: 30px;
+  height: 30px;
+  animation: spin 2s linear infinite;
+  margin: 20px auto;
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.result-box {
+  margin-top: 30px;
+  padding: 20px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  text-align: left;
+}
+
+.result-box h2 {
+  margin-top: 0;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 10px;
+}
+
+.result-box.clean {
+  background-color: #e9f7ef;
+  border-color: #28a745;
+}
+.result-box.clean span {
+  color: #28a745;
+  font-weight: bold;
+}
+
+.result-box.suspicious {
+  background-color: #fff8e1;
+  border-color: #ffc107;
+}
+.result-box.suspicious span {
+  color: #ffc107;
+  font-weight: bold;
+}
+
+.result-box.malicious {
+  background-color: #fbe9e7;
+  border-color: #dc3545;
+}
+.result-box.malicious span {
+  color: #dc3545;
+  font-weight: bold;
+}
+
+.error-box {
+  background-color: #fbe9e7;
+  color: #dc3545;
+  font-weight: bold;
+  text-align: center;
+}
