@@ -1,0 +1,14 @@
+This is a clean test file.
+It contains no malicious content.
+Just some regular text for testing purposes.
+
+Hello World!
+This file should be flagged as clean.
+
+Some normal content:
+- Configuration settings
+- User preferences  
+- Application data
+- Log entries
+
+End of clean file.

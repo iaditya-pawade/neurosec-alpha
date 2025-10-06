@@ -1,0 +1,58 @@
+{
+  "_comment": "JSON Example File for Testing - This is a clean JSON configuration file that should be detected as safe",
+  "application": {
+    "name": "MERN Malware Scanner",
+    "version": "1.0.0",
+    "description": "Advanced malware detection system with explainable AI",
+    "developers": [
+      {
+        "name": "Aditya Pawade",
+        "email": "adityapawade30@gmail.com",
+        "role": "Full Stack Developer"
+      },
+      {
+        "name": "Suyash Jadhav", 
+        "email": "jadhavsuyash54@gmail.com",
+        "role": "Full Stack Developer"
+      }
+    ]
+  },
+  "features": {
+    "virustotal_integration": true,
+    "python_scanner": true,
+    "explainable_ai": true,
+    "family_classification": true,
+    "github_styling": true,
+    "responsive_design": true
+  },
+  "supported_file_types": [
+    ".exe", ".dll", ".pdf", ".doc", ".docx", 
+    ".zip", ".rar", ".js", ".py", ".bat", 
+    ".ps1", ".vbs", ".jar", ".apk"
+  ],
+  "scanning_engines": {
+    "virustotal": {
+      "enabled": true,
+      "api_version": "v3",
+      "timeout": 120
+    },
+    "python_scanner": {
+      "enabled": true,
+      "static_analysis": true,
+      "pattern_matching": true,
+      "pe_analysis": true
+    }
+  },
+  "security_settings": {
+    "max_file_size": "10MB",
+    "upload_timeout": 30,
+    "scan_timeout": 120,
+    "rate_limiting": true
+  },
+  "ui_configuration": {
+    "theme": "github-dark",
+    "animations": true,
+    "responsive": true,
+    "accessibility": true
+  }
+}

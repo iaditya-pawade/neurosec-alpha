@@ -1,0 +1,20 @@
+Welcome to MERN Malware Scanner Test
+
+This is a clean document file for testing purposes.
+
+Content:
+- Simple text content
+- No suspicious patterns
+- Safe for scanning
+
+Project Features:
+✓ VirusTotal Integration
+✓ Python Static Analysis
+✓ Explainable AI Results
+✓ GitHub-Style Interface
+
+Developed by:
+- Aditya Pawade (adityapawade30@gmail.com)
+- Suyash Jadhav (jadhavsuyash54@gmail.com)
+
+This file should be detected as CLEAN by the scanner.
