@@ -1,4 +1,4 @@
-# MERN Malware Checker - Enhanced Edition
+# Neurosec Malware Scanner - Enhanced Edition
 
 An advanced malware detection system combining VirusTotal API with static analysis and YARA rules for explainable malware detection.
 
@@ -10,6 +10,8 @@ An advanced malware detection system combining VirusTotal API with static analys
 - **Explainability**: Detailed reasons why a file is flagged as malicious
 - **Family Classification**: Predict malware family with confidence scores
 - **Interactive UI**: Collapsible sections showing detailed analysis results
+- **Enhanced JSON Output**: VirusTotal-style structured output with emoji formatting
+- **Toggle Mode System**: Fast Mode (30s) vs Full Mode (3min) for different analysis depths
 
 ## 📋 Prerequisites
 
@@ -17,9 +19,20 @@ An advanced malware detection system combining VirusTotal API with static analys
 - **Python** (v3.7 or higher)
 - **VirusTotal API Key** (free account available at [VirusTotal](https://www.virustotal.com/gui/join-us))
 
-## 🛠️ Installation
+## 🛠️ Quick Setup
 
-### 1. Clone and Setup Backend
+### Windows Users (Automated Setup):
+```batch
+# Run the automated installation script
+INSTALL.bat
+
+# Start both servers
+START.bat
+```
+
+### Manual Installation:
+
+#### 1. Clone and Setup Backend
 
 ```bash
 cd server
@@ -28,11 +41,10 @@ cd server
 npm install
 
 # Install Python dependencies
-npm run setup-python
-# OR manually: pip install -r requirements.txt
+pip install -r requirements.txt
 ```
 
-### 2. Setup Frontend
+#### 2. Setup Frontend
 
 ```bash
 cd client
@@ -41,7 +53,7 @@ cd client
 npm install
 ```
 
-### 3. Environment Configuration
+#### 3. Environment Configuration
 
 Create `.env` file in the `server/` directory:
 
@@ -76,42 +88,51 @@ The scanner requires these Python packages:
 ## 📁 Project Structure
 
 ```
-mern-malware-checker/
+neurosec-malware-scanner/
 ├── client/                 # React frontend
 │   ├── src/
-│   │   ├── App.js         # Enhanced UI with detailed analysis
-│   │   └── App.css        # Styling for analysis components
+│   │   ├── App.js         # Enhanced UI with structured JSON display
+│   │   └── App.css        # GitHub dark theme styling
 │   └── package.json
 ├── server/                 # Node.js backend
-│   ├── server.js          # Enhanced Express server
-│   ├── scanner.py         # Python static analysis script
+│   ├── server.js          # Enhanced Express server with toggle modes
+│   ├── scanner.py         # Python static analysis with enhanced output
 │   ├── requirements.txt   # Python dependencies
 │   ├── rules/             # YARA rules directory
 │   │   ├── malware_detection.yar
 │   │   └── advanced_detection.yar
 │   └── package.json
+├── test-files/            # Test files for validation
+├── docs/                  # Comprehensive documentation
+│   ├── HOW_TO_RUN.md
+│   ├── PROJECT_OVERVIEW.md
+│   └── ENHANCED_OUTPUT_FORMAT.md
+├── INSTALL.bat           # Windows automated setup
+├── START.bat             # Windows startup script
 └── README.md
 ```
 
 ## 🔍 How It Works
 
 1. **File Upload**: User uploads a file through the React interface
-2. **VirusTotal Analysis**: Backend sends file to VirusTotal API
-3. **Static Analysis**: Python scanner analyzes file locally
-4. **YARA Scanning**: Applies custom detection rules
-5. **Result Combination**: Merges VirusTotal and scanner results
-6. **Explainable Output**: Shows detailed reasons and malware family classification
+2. **Mode Selection**: Choose Fast Mode (scanner only, 30s) or Full Mode (VirusTotal + scanner, 3min)
+3. **VirusTotal Analysis**: Backend sends file to VirusTotal API (Full Mode only)
+4. **Static Analysis**: Python scanner analyzes file locally
+5. **YARA Scanning**: Applies custom detection rules
+6. **Result Combination**: Merges VirusTotal and scanner results
+7. **Structured Display**: Shows results with emoji formatting and clear labels
 
-## 📊 Analysis Output
+## 📊 Enhanced Analysis Output
 
-The enhanced system provides:
+The system provides structured output with:
 
-- **Overall Verdict**: Clean, Suspicious, or Malicious
-- **Family Classification**: Malware family with confidence score
-- **Detection Reasons**: Specific indicators that triggered alerts
-- **File Information**: Hash, size, type, entropy
-- **PE Analysis**: Sections, imports, suspicious APIs (for Windows executables)
-- **YARA Matches**: Custom rule matches with severity levels
+- **📁 Testing File**: File name and details
+- **✅ Status**: Processing status (200 - Success)
+- **🛡️ Verdict**: Clean/Suspicious/Malicious with color coding
+- **⚠️ Threat Score**: Percentage-based threat assessment
+- **🏷️ Family**: Malware family classification
+- **🎯 Confidence**: Analysis confidence percentage
+- **📋 Explanation**: Detailed analysis reasoning
 
 ## 🛡️ Security Features
 
@@ -119,6 +140,16 @@ The enhanced system provides:
 - **Temporary Files**: Uploaded files are automatically cleaned up
 - **YARA Rules**: Custom detection patterns for various threats
 - **Multiple Detection**: Combines community intelligence with static analysis
+- **Toggle Modes**: Prevents timeout issues with flexible analysis options
+
+## 🧪 Testing
+
+The project includes comprehensive test files:
+- `clean_file.txt` - Known clean file
+- `suspicious-script.js` - JavaScript with suspicious patterns
+- `ransomware-simulation.ps1` - PowerShell ransomware simulation
+- `crypto-miner.py` - Cryptocurrency mining script
+- And 5 more test files for various scenarios
 
 ## 🔧 Customization
 
@@ -181,7 +212,8 @@ This project is licensed under the ISC License.
 
 ## 👨‍💻 Author
 
-**Suyash Jadhav** - Final Year Project
+**Aditya Pawade** - adityapawade30@gmail.com  
+Final Year Project - Neurosec Malware Scanner
 
 ## 🤝 Contributing
 
