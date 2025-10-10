@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""
+NeuroSec Malware Scanner - Threat Intelligence APIs
+AlienVault OTX and MalwareBazaar integrations for threat intelligence
+"""
+
+import asyncio
+from typing import Dict, Any, Optional
+from .base_api import BaseAPI
+
+class AlienVaultOTXAPI(BaseAPI):
+    """
+    AlienVault Open Threat Exchange (OTX) API integration
+    Provides crowd-sourced threat intelligence data
+    """
+    
+    def __init__(self, api_key: Optional[str] = None):
+        super().__init__(api_key, timeout=20)  # Reduced from 30s
+        self.base_url = "https://otx.alienvault.com/api/v1"
+        self.rate_limit_delay = 1
+        
+    async def query_hash(self, file_hash: str) -> Dict[str, Any]:
+        """
+        Query AlienVault OTX for file hash information
+        
+        Args:
+            file_hash: SHA-256 hash to query
+            
+        Returns:
+            Normalized threat intelligence results
+        """
+        if not self.api_key:
+            return self.get_standard_response("error", 0.0, {}, "API key not configured")
+        
+        url = f"{self.base_url}/indicators/file/{file_hash}/general"
+        headers = {
+            "X-OTX-API-KEY": self.api_key,
+            "Content-Type": "application/json",
+            "User-Agent": "NeuroSec-Malware-Scanner"
+        }
+        
+        self.logger.info(f"Querying AlienVault OTX for hash: {file_hash[:16]}...")
+        
+        raw_response = await self._make_request(url, headers)
+        
+        if not raw_response:
+            return self.get_standard_response("error", 0.0, {}, "No response from API")
+        
+        if "error" in raw_response:
+            if raw_response["error"] == "not_found":
+                return self.get_standard_response("unknown", 0.0, {"message": "Hash not found"})
+            return self.get_standard_response("error", 0.0, raw_response, raw_response.get("error", "Unknown error"))
+        
+        return self.normalize_response(raw_response)
+    
+    def normalize_response(self, raw_response: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Normalize AlienVault OTX response to standard format
+        
+        Args:
+            raw_response: Raw API response
+            
+        Returns:
+            Normalized response
+        """
+        try:
+            # Extract pulse information (threat intelligence reports)
+            pulse_info = raw_response.get("pulse_info", {})
+            pulses = pulse_info.get("pulses", [])
+            
+            # Determine verdict based on pulse data
+            verdict = "clean"
+            confidence = 0.3
+            
+            if pulses:
+                # If found in threat intelligence pulses, likely malicious
+                verdict = "malicious"
+                confidence = min(0.7 + (len(pulses) * 0.1), 0.95)
+            
+            # Extract malware families and tags
+            malware_families = set()
+            tags = set()
+            
+            for pulse in pulses:
+                if pulse.get("malware_families"):
+                    malware_families.update(pulse["malware_families"])
+                if pulse.get("tags"):
+                    tags.update(pulse["tags"])
+            
+            # Extract detailed information
+            details = {
+                "pulse_count": len(pulses),
+                "malware_families": list(malware_families),
+                "tags": list(tags),
+                "pulses": [
+                    {
+                        "name": p.get("name", ""),
+                        "description": p.get("description", "")[:200],  # Truncate
+                        "created": p.get("created", ""),
+                        "author_name": p.get("author_name", ""),
+                        "tlp": p.get("TLP", ""),
+                        "adversary": p.get("adversary", "")
+                    }
+                    for p in pulses[:5]  # Limit to first 5 pulses
+                ]
+            }
+            
+            # Add file metadata if available
+            if "file_type" in raw_response:
+                details["file_type"] = raw_response["file_type"]
+            if "file_class" in raw_response:
+                details["file_class"] = raw_response["file_class"]
+            
+            return self.get_standard_response(verdict, confidence, details)
+            
+        except Exception as e:
+            self.logger.error(f"Error normalizing OTX response: {str(e)}")
+            return self.get_standard_response("error", 0.0, {"raw_response": raw_response}, str(e))
+
+class MalwareBazaarAPI(BaseAPI):
+    """
+    MalwareBazaar (abuse.ch) API integration
+    Provides malware sample database lookup
+    """
+    
+    def __init__(self, api_key: Optional[str] = None):
+        super().__init__(api_key, timeout=20)  # Reduced from 30s
+        self.base_url = "https://mb-api.abuse.ch/api/v1"
+        self.rate_limit_delay = 1
+        
+    async def query_hash(self, file_hash: str) -> Dict[str, Any]:
+        """
+        Query MalwareBazaar for file hash information
+        
+        Args:
+            file_hash: SHA-256 hash to query
+            
+        Returns:
+            Normalized malware database results
+        """
+        url = f"{self.base_url}/"
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "NeuroSec-Malware-Scanner"
+        }
+        
+        # MalwareBazaar uses POST requests with form data
+        data = {
+            "query": "get_info",
+            "hash": file_hash
+        }
+        
+        # Add API key if provided (for premium features)
+        if self.api_key:
+            data["api_key"] = self.api_key
+        
+        self.logger.info(f"Querying MalwareBazaar for hash: {file_hash[:16]}...")
+        
+        try:
+            import aiohttp
+            await self._rate_limit()
+            
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout)) as session:
+                async with session.post(url, headers=headers, data=data) as response:
+                    if response.status == 200:
+                        raw_response = await response.json()
+                    else:
+                        return self.get_standard_response("error", 0.0, {}, f"HTTP {response.status}")
+                        
+        except Exception as e:
+            self.logger.error(f"Exception querying MalwareBazaar: {str(e)}")
+            return self.get_standard_response("error", 0.0, {}, str(e))
+        
+        if not raw_response:
+            return self.get_standard_response("error", 0.0, {}, "No response from API")
+        
+        # Check for API-specific errors
+        query_status = raw_response.get("query_status")
+        if query_status == "hash_not_found":
+            return self.get_standard_response("unknown", 0.0, {"message": "Hash not found"})
+        elif query_status != "ok":
+            return self.get_standard_response("error", 0.0, raw_response, f"Query failed: {query_status}")
+        
+        return self.normalize_response(raw_response)
+    
+    def normalize_response(self, raw_response: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Normalize MalwareBazaar response to standard format
+        
+        Args:
+            raw_response: Raw API response
+            
+        Returns:
+            Normalized response
+        """
+        try:
+            data = raw_response.get("data", [])
+            
+            if not data:
+                return self.get_standard_response("unknown", 0.0, {"message": "No sample data"})
+            
+            # MalwareBazaar returns sample information
+            sample = data[0] if data else {}
+            
+            # If found in MalwareBazaar, it's definitely malicious
+            verdict = "malicious"
+            confidence = 0.95  # High confidence for known malware samples
+            
+            # Extract detailed information
+            details = {
+                "first_seen": sample.get("first_seen", ""),
+                "last_seen": sample.get("last_seen", ""),
+                "file_name": sample.get("file_name", ""),
+                "file_size": sample.get("file_size", 0),
+                "file_type": sample.get("file_type", ""),
+                "mime_type": sample.get("file_type_mime", ""),
+                "malware_family": sample.get("signature", ""),
+                "tags": sample.get("tags", []),
+                "delivery_method": sample.get("delivery_method", ""),
+                "intelligence": sample.get("intelligence", {}),
+                "sandbox_reports": sample.get("sandbox", []),
+                "yara_rules": sample.get("yara_rules", []),
+                "imphash": sample.get("imphash", ""),
+                "ssdeep": sample.get("ssdeep", ""),
+                "tlsh": sample.get("tlsh", "")
+            }
+            
+            # Add ClamAV detection if available
+            if sample.get("clamav"):
+                details["clamav_signature"] = sample["clamav"]
+            
+            # Add vendor detections
+            if sample.get("vendor_intel"):
+                details["vendor_detections"] = sample["vendor_intel"]
+            
+            return self.get_standard_response(verdict, confidence, details)
+            
+        except Exception as e:
+            self.logger.error(f"Error normalizing MalwareBazaar response: {str(e)}")
+            return self.get_standard_response("error", 0.0, {"raw_response": raw_response}, str(e))
+
+class VirusTotalAPI(BaseAPI):
+    """
+    Enhanced VirusTotal API integration
+    Extends existing VirusTotal functionality with new response format
+    """
+    
+    def __init__(self, api_key: Optional[str] = None):
+        super().__init__(api_key, timeout=30)  # Reduced from 45s
+        self.base_url = "https://www.virustotal.com/api/v3"
+        self.rate_limit_delay = 15  # Free tier limitation
+        
+    async def query_hash(self, file_hash: str) -> Dict[str, Any]:
+        """
+        Query VirusTotal for file hash information
+        
+        Args:
+            file_hash: SHA-256 hash to query
+            
+        Returns:
+            Normalized VirusTotal results
+        """
+        if not self.api_key:
+            return self.get_standard_response("error", 0.0, {}, "API key not configured")
+        
+        url = f"{self.base_url}/files/{file_hash}"
+        headers = {
+            "x-apikey": self.api_key,
+            "User-Agent": "NeuroSec-Malware-Scanner"
+        }
+        
+        self.logger.info(f"Querying VirusTotal for hash: {file_hash[:16]}...")
+        
+        raw_response = await self._make_request(url, headers)
+        
+        if not raw_response:
+            return self.get_standard_response("error", 0.0, {}, "No response from API")
+        
+        if "error" in raw_response:
+            if raw_response["error"] == "not_found":
+                return self.get_standard_response("unknown", 0.0, {"message": "Hash not found"})
+            return self.get_standard_response("error", 0.0, raw_response, raw_response.get("error", "Unknown error"))
+        
+        return self.normalize_response(raw_response)
+    
+    def normalize_response(self, raw_response: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Normalize VirusTotal response to standard format
+        
+        Args:
+            raw_response: Raw API response
+            
+        Returns:
+            Normalized response
+        """
+        try:
+            data = raw_response.get("data", {})
+            attributes = data.get("attributes", {})
+            
+            # Extract scan statistics
+            stats = attributes.get("last_analysis_stats", {})
+            malicious = stats.get("malicious", 0)
+            suspicious = stats.get("suspicious", 0)
+            undetected = stats.get("undetected", 0)
+            harmless = stats.get("harmless", 0)
+            
+            total_engines = malicious + suspicious + undetected + harmless
+            
+            # Determine verdict
+            if malicious > 0:
+                verdict = "malicious"
+                confidence = min(0.7 + (malicious / total_engines * 0.3), 0.95)
+            elif suspicious > 0:
+                verdict = "suspicious"
+                confidence = min(0.5 + (suspicious / total_engines * 0.3), 0.8)
+            else:
+                verdict = "clean"
+                confidence = 0.8
+            
+            # Extract detailed information
+            details = {
+                "scan_date": attributes.get("last_analysis_date", 0),
+                "malicious_count": malicious,
+                "suspicious_count": suspicious,
+                "undetected_count": undetected,
+                "harmless_count": harmless,
+                "total_engines": total_engines,
+                "detection_ratio": f"{malicious + suspicious}/{total_engines}",
+                "file_size": attributes.get("size", 0),
+                "file_type": attributes.get("type_description", ""),
+                "magic": attributes.get("magic", ""),
+                "md5": attributes.get("md5", ""),
+                "sha1": attributes.get("sha1", ""),
+                "sha256": attributes.get("sha256", ""),
+                "vhash": attributes.get("vhash", ""),
+                "authentihash": attributes.get("authentihash", ""),
+                "imphash": attributes.get("imphash", ""),
+                "ssdeep": attributes.get("ssdeep", ""),
+                "tlsh": attributes.get("tlsh", "")
+            }
+            
+            # Add top detections
+            scans = attributes.get("scans", {})
+            if scans:
+                positive_detections = {
+                    engine: result for engine, result in scans.items()
+                    if result.get("category") in ["malicious", "suspicious"]
+                }
+                details["top_detections"] = dict(list(positive_detections.items())[:10])
+            
+            # Add reputation and popularity
+            if "reputation" in attributes:
+                details["reputation"] = attributes["reputation"]
+            
+            if "times_submitted" in attributes:
+                details["times_submitted"] = attributes["times_submitted"]
+            
+            return self.get_standard_response(verdict, confidence, details)
+            
+        except Exception as e:
+            self.logger.error(f"Error normalizing VirusTotal response: {str(e)}")
+            return self.get_standard_response("error", 0.0, {"raw_response": raw_response}, str(e))

@@ -8,12 +8,65 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState('detection');
-  const [useTestMode, setUseTestMode] = useState(false); // Add test mode toggle
+  const [useTestMode, setUseTestMode] = useState(false);
+  const [useMultiEngine, setUseMultiEngine] = useState(true); // New multi-engine toggle
+  const [analysisMode, setAnalysisMode] = useState('file'); // 'file' or 'hash'
+  const [hashInput, setHashInput] = useState(''); // For hash-only analysis
 
   const handleFileChange = (event) => {
     setSelectedFile(event.target.files[0]);
     setResult(null);
     setError("");
+    setAnalysisMode('file'); // Reset to file mode when file selected
+  };
+
+  const handleHashAnalysis = async () => {
+    if (!hashInput.trim()) {
+      setError("Please enter a file hash (SHA-256 or BLAKE3).");
+      return;
+    }
+
+    // Validate hash format (SHA-256: 64 chars, BLAKE3: 64 chars)
+    const cleanHash = hashInput.trim().toLowerCase();
+    if (!/^[a-f0-9]{64}$/i.test(cleanHash)) {
+      setError("Please enter a valid 64-character hash (SHA-256 or BLAKE3).");
+      return;
+    }
+
+    setIsLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const endpoint = useMultiEngine ? 
+        "http://localhost:5001/api/multi-engine/analyze-hash" : 
+        "http://localhost:5001/api/hash-lookup";
+      
+      const response = await axios.post(endpoint, {
+        hash: cleanHash,
+        hash_type: "auto" // Let server detect type
+      }, {
+        timeout: 60000 // 1 minute for hash analysis
+      });
+      
+      if (response.data) {
+        setResult(response.data);
+        setActiveTab('detection');
+      } else {
+        throw new Error("Invalid response format from server");
+      }
+    } catch (err) {
+      console.error("Hash analysis error:", err);
+      if (err.code === 'ECONNABORTED') {
+        setError("Request timeout. Please try again.");
+      } else if (err.response?.status === 404) {
+        setError("Hash not found in any threat intelligence databases.");
+      } else {
+        setError(err.response?.data?.error || err.message || "Hash analysis failed. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -36,10 +89,15 @@ function App() {
     setResult(null);
 
     try {
-      // Choose endpoint based on test mode
-      const endpoint = useTestMode ? 
-        "http://localhost:5001/api/test-scanner" : 
-        "http://localhost:5001/api/upload";
+      // Choose endpoint based on engine mode
+      let endpoint;
+      if (useMultiEngine) {
+        endpoint = "http://localhost:5001/api/multi-engine/analyze";
+      } else {
+        endpoint = useTestMode ? 
+          "http://localhost:5001/api/test-scanner" : 
+          "http://localhost:5001/api/upload";
+      }
       
       const response = await axios.post(
         endpoint,
@@ -48,12 +106,12 @@ function App() {
           headers: {
             "Content-Type": "multipart/form-data",
           },
-          timeout: useTestMode ? 30000 : 180000, // 30s for test mode, 3min for VirusTotal
+          timeout: useMultiEngine ? 480000 : (useTestMode ? 30000 : 180000), // 8min for multi-engine, 30s for test mode, 3min for VirusTotal
         }
       );
       
       // Validate response structure
-      if (response.data && response.data.verdict) {
+      if (response.data && (response.data.verdict || response.data.summary)) {
         setResult(response.data);
         setActiveTab('detection'); // Reset to detection tab
       } else {
@@ -95,6 +153,43 @@ function App() {
     if (malicious === 0) return 'clean';
     if (malicious / total > 0.3) return 'malicious';
     return 'suspicious';
+  };
+
+  const getThreatLevelClass = (level) => {
+    if (!level) return 'unknown';
+    switch (level.toLowerCase()) {
+      case 'high': case 'malicious': return 'malicious';
+      case 'medium': case 'suspicious': return 'suspicious';
+      case 'low': case 'clean': case 'safe': return 'clean';
+      default: return 'unknown';
+    }
+  };
+
+  const formatThreatScore = (score) => {
+    if (score === undefined || score === null) return 'N/A';
+    return Math.round(score);
+  };
+
+  const getEngineIcon = (engineName) => {
+    const icons = {
+      'VirusTotalAPI': '[VT]',
+      'HybridAnalysisAPI': '[HA]',
+      'AnyRunAPI': '[AR]',
+      'AlienVaultOTXAPI': '[OTX]',
+      'MalwareBazaarAPI': '[MB]',
+      'local_scanner': '[NS]'
+    };
+    return icons[engineName] || '[?]';
+  };
+
+  const formatEngineResults = (detailedResults) => {
+    if (!detailedResults || !Array.isArray(detailedResults)) return [];
+    
+    return detailedResults.map(result => ({
+      ...result,
+      icon: getEngineIcon(result.engine),
+      displayName: result.engine.replace('API', '').replace(/([A-Z])/g, ' $1').trim()
+    }));
   };
 
   // Generate vendor results for display (simulating VirusTotal vendor list)
@@ -139,44 +234,136 @@ function App() {
   return (
     <div className="app-wrapper">
       <div className="container">
-        <h1>🛡️ Advanced Malware Scanner</h1>
+        <h1>🛡️ NeuroSec Multi-Engine Malware Scanner</h1>
         <p className="subtitle">
-          Upload a file to check if it's malicious using VirusTotal API and advanced static analysis with explainable AI.
+          Advanced threat intelligence platform with multi-engine analysis, BLAKE3 hashing, and AI-powered explanations.
         </p>
 
         <div className="upload-section">
-          <div className="mode-toggle">
+          {/* Analysis Mode Toggle */}
+          <div className="analysis-mode-toggle">
+            <div className="mode-buttons">
+              <button 
+                className={`mode-button ${analysisMode === 'file' ? 'active' : ''}`}
+                onClick={() => setAnalysisMode('file')}
+              >
+                📁 File Analysis
+              </button>
+              <button 
+                className={`mode-button ${analysisMode === 'hash' ? 'active' : ''}`}
+                onClick={() => setAnalysisMode('hash')}
+              >
+                🔍 Hash Lookup
+              </button>
+            </div>
+          </div>
+
+          {/* Engine Mode Toggle */}
+          <div className="engine-toggle">
             <label className="toggle-label">
               <input 
                 type="checkbox" 
-                checked={useTestMode} 
-                onChange={(e) => setUseTestMode(e.target.checked)}
+                checked={useMultiEngine} 
+                onChange={(e) => setUseMultiEngine(e.target.checked)}
                 className="toggle-checkbox"
               />
               <span className="toggle-switch"></span>
-              {useTestMode ? "🚀 Fast Mode (Scanner Only)" : "🔍 Full Mode (VirusTotal + Scanner)"}
+              {useMultiEngine ? "🚀 Multi-Engine Mode" : "🔍 Legacy Mode"}
             </label>
             <small className="mode-description">
-              {useTestMode ? 
-                "Quick analysis using only our advanced scanner (30 seconds)" : 
-                "Complete analysis with VirusTotal integration (up to 3 minutes)"
+              {useMultiEngine ? 
+                "Advanced analysis with 5+ threat intelligence sources (5 minutes)" : 
+                "Single-engine analysis with VirusTotal or local scanner"
               }
             </small>
           </div>
-          <input type="file" onChange={handleFileChange} />
-          <button onClick={handleUpload} disabled={isLoading}>
-            {isLoading ? "🔍 Analyzing..." : "🚀 Analyze File"}
-          </button>
+
+          {/* Legacy Mode Toggle (only shown when multi-engine is off) */}
+          {!useMultiEngine && (
+            <div className="mode-toggle">
+              <label className="toggle-label">
+                <input 
+                  type="checkbox" 
+                  checked={useTestMode} 
+                  onChange={(e) => setUseTestMode(e.target.checked)}
+                  className="toggle-checkbox"
+                />
+                <span className="toggle-switch"></span>
+                {useTestMode ? "🚀 Fast Mode (Scanner Only)" : "🔍 Full Mode (VirusTotal + Scanner)"}
+              </label>
+              <small className="mode-description">
+                {useTestMode ? 
+                  "Quick analysis using only our advanced scanner (30 seconds)" : 
+                  "Complete analysis with VirusTotal integration (up to 3 minutes)"
+                }
+              </small>
+            </div>
+          )}
+
+          {/* File Upload Section */}
+          {analysisMode === 'file' && (
+            <>
+              <input type="file" onChange={handleFileChange} />
+              <button onClick={handleUpload} disabled={isLoading}>
+                {isLoading ? "🔍 Analyzing..." : "🚀 Analyze File"}
+              </button>
+            </>
+          )}
+
+          {/* Hash Input Section */}
+          {analysisMode === 'hash' && (
+            <>
+              <input 
+                type="text" 
+                value={hashInput}
+                onChange={(e) => setHashInput(e.target.value)}
+                placeholder="Enter SHA-256 or BLAKE3 hash (64 characters)"
+                className="hash-input"
+                maxLength={64}
+              />
+              <button onClick={handleHashAnalysis} disabled={isLoading}>
+                {isLoading ? "🔍 Looking up..." : "🔍 Analyze Hash"}
+              </button>
+            </>
+          )}
         </div>
 
         {isLoading && (
           <div className="result-box" style={{textAlign: 'center'}}>
             <div className="loader"></div>
             <h3 style={{color: '#8b949e', marginTop: '1.5rem', marginBottom: '1rem'}}>
-              {useTestMode ? "� Fast Analysis in Progress..." : "�🔍 Analyzing Your File..."}
+              {useMultiEngine ? "🚀 Multi-Engine Analysis in Progress..." : 
+               (useTestMode ? "⚡ Fast Analysis in Progress..." : "🔍 Analyzing Your File...")}
             </h3>
             <div style={{color: '#8b949e', fontSize: '0.95rem', lineHeight: '1.6'}}>
-              {useTestMode ? (
+              {useMultiEngine ? (
+                <>
+                  <p style={{marginBottom: '0.5rem'}}>
+                    🔐 Computing SHA-256 and BLAKE3 hashes
+                  </p>
+                  <p style={{marginBottom: '0.5rem'}}>
+                    🛡️ Querying VirusTotal intelligence
+                  </p>
+                  <p style={{marginBottom: '0.5rem'}}>
+                    🔬 Analyzing with Hybrid Analysis
+                  </p>
+                  <p style={{marginBottom: '0.5rem'}}>
+                    🏃 Running Any.Run sandbox checks
+                  </p>
+                  <p style={{marginBottom: '0.5rem'}}>
+                    👽 Checking AlienVault OTX threat feeds
+                  </p>
+                  <p style={{marginBottom: '0.5rem'}}>
+                    🏪 Searching MalwareBazaar database
+                  </p>
+                  <p style={{marginBottom: '1rem'}}>
+                    📊 Aggregating results with threat scoring
+                  </p>
+                  <small style={{color: '#656d76'}}>
+                    Multi-engine analysis typically completes in 2-5 minutes...
+                  </small>
+                </>
+              ) : useTestMode ? (
                 <>
                   <p style={{marginBottom: '0.5rem'}}>
                     🔬 Running advanced static analysis
@@ -217,25 +404,64 @@ function App() {
         {error && <div className="result-box error-box">❌ {error}</div>}
 
         {result && (
-          <div className={`result-box ${result.verdict.toLowerCase()} fade-in-up`}>
-            {/* VirusTotal-style Header */}
+          <div className={`result-box ${(result.verdict || result.summary?.overall_threat_level || 'unknown').toLowerCase()} fade-in-up`}>
+            {/* Multi-Engine Header */}
             <div className="virustotal-header">
               <div className="file-info-header">
                 <div className="file-icon">📄</div>
                 <div className="file-details">
-                  <h3>{selectedFile?.name || 'Unknown File'}</h3>
-                  <p>{result.scanner?.file_info?.type || 'File'} • {formatBytes(result.scanner?.file_info?.size || 0)}</p>
+                  <h3>{result.file_name || selectedFile?.name || hashInput || 'Unknown File'}</h3>
+                  <p>
+                    {result.file_type || 'File'} • {formatBytes(result.file_size || result.scanner?.file_info?.size || 0)}
+                    {result.hashes && (
+                      <span style={{marginLeft: '1rem', color: '#8b949e', fontSize: '0.8rem'}}>
+                        Multi-Hash Analysis
+                      </span>
+                    )}
+                  </p>
                 </div>
               </div>
               
-              {/* VirusTotal-style Circular Score */}
+              {/* Multi-Engine Score Display */}
               <div className="virustotal-score">
-                <div className={`score-circle ${getScoreClass(result.virustotal?.malicious || 0, result.virustotal?.total || 64)}`}>
-                  <div className="score-number">{result.virustotal?.malicious || 0}</div>
-                  <div className="score-total">/ {result.virustotal?.total || 64}</div>
-                </div>
+                {result.summary ? (
+                  // Multi-engine result
+                  <div className={`score-circle ${getThreatLevelClass(result.summary.overall_threat_level)}`}>
+                    <div className="score-number">{formatThreatScore(result.summary.threat_score)}</div>
+                    <div className="score-total">/ 100</div>
+                    <div className="score-label">{result.summary.overall_threat_level}</div>
+                  </div>
+                ) : (
+                  // Legacy result
+                  <div className={`score-circle ${getScoreClass(result.virustotal?.malicious || 0, result.virustotal?.total || 64)}`}>
+                    <div className="score-number">{result.virustotal?.malicious || 0}</div>
+                    <div className="score-total">/ {result.virustotal?.total || 64}</div>
+                  </div>
+                )}
               </div>
             </div>
+
+            {/* Hash Information Display */}
+            {result.hashes && (
+              <div className="hash-info-section">
+                <div className="hash-display">
+                  <div className="hash-item">
+                    <span className="hash-label">SHA-256:</span>
+                    <span className="hash-value" onClick={() => navigator.clipboard.writeText(result.hashes.sha256)}>
+                      {result.hashes.sha256}
+                    </span>
+                  </div>
+                  {result.hashes.blake3 && (
+                    <div className="hash-item">
+                      <span className="hash-label">BLAKE3:</span>
+                      <span className="hash-value" onClick={() => navigator.clipboard.writeText(result.hashes.blake3)}>
+                        {result.hashes.blake3}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Detection Tabs */}
             <div className="detection-tabs">
@@ -246,22 +472,30 @@ function App() {
                 🔍 Detection
               </button>
               <button 
+                className={`tab-button ${activeTab === 'engines' ? 'active' : ''}`}
+                onClick={() => setActiveTab('engines')}
+                style={{display: result.detailed_results ? 'block' : 'none'}}
+              >
+                [CONFIG] Analysis Method
+              </button>
+              <button 
+                className={`tab-button ${activeTab === 'insights' ? 'active' : ''}`}
+                onClick={() => setActiveTab('insights')}
+                style={{display: result.insights ? 'block' : 'none'}}
+              >
+                🧠 Insights
+              </button>
+              <button 
                 className={`tab-button ${activeTab === 'details' ? 'active' : ''}`}
                 onClick={() => setActiveTab('details')}
               >
-                📋 Details
+                � Details
               </button>
               <button 
                 className={`tab-button ${activeTab === 'json' ? 'active' : ''}`}
                 onClick={() => setActiveTab('json')}
               >
-                📄 Raw JSON
-              </button>
-              <button 
-                className={`tab-button ${activeTab === 'community' ? 'active' : ''}`}
-                onClick={() => setActiveTab('community')}
-              >
-                👥 Community
+                � Raw JSON
               </button>
             </div>
 
@@ -329,6 +563,194 @@ function App() {
                           </li>
                         ))}
                       </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Engines Tab - Engines Used in This Analysis */}
+              <div className={`tab-content ${activeTab === 'engines' ? 'active' : ''}`}>
+                {result.detailed_results && (
+                  <div className="analysis-section">
+                    <h3>[CONFIG] Engines Used in This Analysis</h3>
+                    <div className="section-content">
+                      <div className="analysis-method-info">
+                        <div className="method-card">
+                          <div className="method-header">
+                            <span className="method-icon">�️</span>
+                            <span className="method-title">
+                              {useMultiEngine ? "Multi-Engine Analysis" : useTestMode ? "Fast Local Analysis" : "Hybrid Analysis"}
+                            </span>
+                          </div>
+                          <div className="method-description">
+                            {useMultiEngine ? 
+                              "This file was analyzed using our comprehensive multi-engine approach with 6 different threat intelligence sources." :
+                              useTestMode ? 
+                                "This file was analyzed using our fast local AI-powered scanner for rapid threat detection." :
+                                "This file was analyzed using VirusTotal API combined with our local AI scanner."
+                            }
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Specific Engines Used */}
+                      <div className="engines-used-section">
+                        <h4>[INFO] Specific Engines Used in This Analysis</h4>
+                        <div className="engines-used-grid">
+                          {formatEngineResults(result.detailed_results).map((engine, index) => (
+                            <div key={index} className="engine-used-card">
+                              <div className="engine-used-header">
+                                <span className="engine-used-icon">{engine.icon}</span>
+                                <span className="engine-used-name">{engine.displayName}</span>
+                              </div>
+                              <div className="engine-used-status">
+                                <span className={`status-badge ${engine.verdict || 'unknown'}`}>
+                                  {(engine.verdict || 'Unknown').charAt(0).toUpperCase() + (engine.verdict || 'unknown').slice(1)}
+                                </span>
+                                {engine.confidence !== undefined && (
+                                  <span className="confidence-badge">
+                                    {Math.round(engine.confidence * 100)}% confidence
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="engine-summary">
+                        <div className="summary-stats">
+                          <div className="stat-item">
+                            <span className="stat-label">Total Sources:</span>
+                            <span className="stat-value">{result.summary?.total_sources || 0}</span>
+                          </div>
+                          <div className="stat-item">
+                            <span className="stat-label">Malicious:</span>
+                            <span className="stat-value malicious">{result.summary?.malicious_sources || 0}</span>
+                          </div>
+                          <div className="stat-item">
+                            <span className="stat-label">Suspicious:</span>
+                            <span className="stat-value suspicious">{result.summary?.suspicious_sources || 0}</span>
+                          </div>
+                          <div className="stat-item">
+                            <span className="stat-label">Clean:</span>
+                            <span className="stat-value clean">{result.summary?.clean_sources || 0}</span>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="engines-grid">
+                        {formatEngineResults(result.detailed_results).map((engine, index) => (
+                          <div key={index} className={`engine-card ${engine.verdict || 'unknown'}`}>
+                            <div className="engine-header">
+                              <span className="engine-icon">{engine.icon}</span>
+                              <span className="engine-name">{engine.displayName}</span>
+                              <span className={`engine-verdict ${engine.verdict || 'unknown'}`}>
+                                {(engine.verdict || 'Unknown').charAt(0).toUpperCase() + (engine.verdict || 'unknown').slice(1)}
+                              </span>
+                            </div>
+                            
+                            {engine.confidence !== undefined && (
+                              <div className="engine-confidence">
+                                <span className="confidence-label">Confidence:</span>
+                                <div className={`confidence-bar ${getConfidenceBadgeClass(engine.confidence)}`}>
+                                  <div className="confidence-fill" style={{width: `${engine.confidence * 100}%`}}></div>
+                                  <span className="confidence-text">{Math.round(engine.confidence * 100)}%</span>
+                                </div>
+                              </div>
+                            )}
+                            
+                            {engine.details && (
+                              <div className="engine-details">
+                                {Object.entries(engine.details).map(([key, value]) => (
+                                  <div key={key} className="detail-item">
+                                    <span className="detail-key">{key.replace(/_/g, ' ')}:</span>
+                                    <span className="detail-value">
+                                      {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            
+                            {engine.error && (
+                              <div className="engine-error">
+                                <span className="error-icon">⚠️</span>
+                                <span className="error-message">{engine.error}</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Insights Tab - AI Analysis */}
+              <div className={`tab-content ${activeTab === 'insights' ? 'active' : ''}`}>
+                {result.insights && (
+                  <div className="analysis-section">
+                    <h3>🧠 AI-Powered Threat Insights</h3>
+                    <div className="section-content">
+                      {result.insights.summary && (
+                        <div className="insight-card summary-insight">
+                          <h4>📊 Analysis Summary</h4>
+                          <p>{result.insights.summary}</p>
+                        </div>
+                      )}
+                      
+                      {result.insights.threat_assessment && (
+                        <div className="insight-card threat-insight">
+                          <h4>⚠️ Threat Assessment</h4>
+                          <p>{result.insights.threat_assessment}</p>
+                        </div>
+                      )}
+                      
+                      {result.insights.recommendations && (
+                        <div className="insight-card recommendation-insight">
+                          <h4>💡 Security Recommendations</h4>
+                          {Array.isArray(result.insights.recommendations) ? (
+                            <ul>
+                              {result.insights.recommendations.map((rec, index) => (
+                                <li key={index}>{rec}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p>{result.insights.recommendations}</p>
+                          )}
+                        </div>
+                      )}
+                      
+                      {result.insights.technical_details && (
+                        <div className="insight-card technical-insight">
+                          <h4>🔬 Technical Analysis</h4>
+                          <p>{result.insights.technical_details}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Fallback to legacy explainability */}
+                {!result.insights && result.explainability && (
+                  <div className="analysis-section">
+                    <h3>🧠 AI Analysis Summary</h3>
+                    <div className="section-content">
+                      <div className="explainability-section">
+                        <div className="explanation-item">
+                          <div className="explanation-label">Why Flagged</div>
+                          <div className="explanation-value">{result.explainability.why_flagged}</div>
+                        </div>
+                        <div className="explanation-item">
+                          <div className="explanation-label">Technical Details</div>
+                          <div className="explanation-value">{result.explainability.technical_details}</div>
+                        </div>
+                        <div className="explanation-item recommendation">
+                          <div className="explanation-label">Security Recommendation</div>
+                          <div className="explanation-value recommendation-text">{result.explainability.recommendation}</div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
