@@ -173,22 +173,44 @@ function App() {
   const getEngineIcon = (engineName) => {
     const icons = {
       'VirusTotalAPI': '[VT]',
+      'virustotal': '[VT]',
       'HybridAnalysisAPI': '[HA]',
+      'hybrid_analysis': '[HA]',
       'AnyRunAPI': '[AR]',
+      'anyrun': '[AR]',
       'AlienVaultOTXAPI': '[OTX]',
+      'alienvault_otx': '[OTX]',
       'MalwareBazaarAPI': '[MB]',
-      'local_scanner': '[NS]'
+      'malwarebazaar': '[MB]',
+      'urlvoid': '[UV]',
+      'threatcrowd': '[TC]',
+      'abuseipdb': '[AB]',
+      'metadefender': '[MD]',
+      'static_analysis': '[SA]',
+      'local_scanner': '[NS]',
+      'neurosec': '[NS]'
     };
     return icons[engineName] || '[?]';
   };
 
   const formatEngineResults = (detailedResults) => {
-    if (!detailedResults || !Array.isArray(detailedResults)) return [];
+    if (!detailedResults) return [];
     
-    return detailedResults.map(result => ({
+    // Handle both array format (legacy) and object format (new multi-engine)
+    if (Array.isArray(detailedResults)) {
+      return detailedResults.map(result => ({
+        ...result,
+        icon: getEngineIcon(result.engine),
+        displayName: result.engine.replace('API', '').replace(/([A-Z])/g, ' $1').trim()
+      }));
+    }
+    
+    // Convert object format to array format
+    return Object.entries(detailedResults).map(([engineName, result]) => ({
+      engine: engineName,
       ...result,
-      icon: getEngineIcon(result.engine),
-      displayName: result.engine.replace('API', '').replace(/([A-Z])/g, ' $1').trim()
+      icon: getEngineIcon(engineName),
+      displayName: engineName.replace('_', ' ').replace(/([A-Z])/g, ' $1').trim()
     }));
   };
 
@@ -486,6 +508,13 @@ function App() {
                 🧠 Insights
               </button>
               <button 
+                className={`tab-button ${activeTab === 'engine-details' ? 'active' : ''}`}
+                onClick={() => setActiveTab('engine-details')}
+                style={{display: result ? 'block' : 'none'}}
+              >
+                [ENGINES] Engine Details
+              </button>
+              <button 
                 className={`tab-button ${activeTab === 'details' ? 'active' : ''}`}
                 onClick={() => setActiveTab('details')}
               >
@@ -756,6 +785,254 @@ function App() {
                 )}
               </div>
 
+              {/* Engine Details Tab - Detailed Response from Each Engine */}
+              <div className={`tab-content ${activeTab === 'engine-details' ? 'active' : ''}`}>
+                <div className="analysis-section">
+                  <h3>[ENGINES] Engines Used & Detailed Responses</h3>
+                  <div className="section-content">
+                    <div className="analysis-method-summary">
+                      <div className="method-summary-card">
+                        <h4>Analysis Method Used</h4>
+                        <p>
+                          {useMultiEngine ? 
+                            "Multi-Engine Analysis: This file was analyzed using multiple threat intelligence engines for comprehensive detection." :
+                            useTestMode ? 
+                              "Fast Local Analysis: This file was analyzed using our local AI-powered scanner for rapid threat detection." :
+                              "Hybrid Analysis: This file was analyzed using VirusTotal API combined with our local AI scanner."
+                          }
+                        </p>
+                      </div>
+                    </div>
+                    
+                    <div className="engines-detailed-results">
+                      {/* Show engines based on available data */}
+                      {result.detailed_results && (Array.isArray(result.detailed_results) ? result.detailed_results.length > 0 : Object.keys(result.detailed_results).length > 0) ? (
+                        // Multi-engine results available
+                        <>
+                          <div className="debug-info">
+                            <p style={{color: '#58a6ff', fontSize: '0.9rem', marginBottom: '1rem'}}>
+                              ✅ Multi-Engine Analysis Results: {result.detailed_results.length} engines responded
+                            </p>
+                          </div>
+                          {formatEngineResults(result.detailed_results).map((engine, index) => (
+                            <div key={index} className="engine-detail-card">
+                              <div className="engine-detail-header">
+                                <div className="engine-title-section">
+                                  <span className="engine-icon-large">{engine.icon}</span>
+                                  <div className="engine-title-info">
+                                    <h4 className="engine-title">{engine.displayName}</h4>
+                                    <span className="engine-description">
+                                      {engine.engine === 'VirusTotalAPI' && "70+ antivirus engines and threat intelligence"}
+                                      {engine.engine === 'HybridAnalysisAPI' && "Dynamic sandbox analysis and behavioral detection"}
+                                      {engine.engine === 'AnyRunAPI' && "Interactive malware analysis platform"}
+                                      {engine.engine === 'AlienVaultOTXAPI' && "Open threat intelligence community"}
+                                      {engine.engine === 'MalwareBazaarAPI' && "Malware sample database and intelligence"}
+                                      {engine.engine === 'local_scanner' && "AI-powered local static analysis"}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="engine-verdict-section">
+                                  <span className={`engine-verdict-large ${engine.verdict || 'unknown'}`}>
+                                    {(engine.verdict || 'Unknown').charAt(0).toUpperCase() + (engine.verdict || 'unknown').slice(1)}
+                                  </span>
+                                  {engine.confidence !== undefined && (
+                                    <div className="confidence-section">
+                                      <span className="confidence-label">Confidence:</span>
+                                      <div className={`confidence-bar-large ${getConfidenceBadgeClass(engine.confidence)}`}>
+                                        <div className="confidence-fill" style={{width: `${engine.confidence * 100}%`}}></div>
+                                        <span className="confidence-text">{Math.round(engine.confidence * 100)}%</span>
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              <div className="engine-detailed-response">
+                                <h5>Detailed Response:</h5>
+                                {engine.details ? (
+                                  <div className="response-details">
+                                    {Object.entries(engine.details).map(([key, value]) => (
+                                      <div key={key} className="detail-item">
+                                        <span className="detail-key">{key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:</span>
+                                        <span className="detail-value">
+                                          {typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="response-summary">
+                                    <div className="summary-item">
+                                      <span className="summary-key">Engine:</span>
+                                      <span className="summary-value">{engine.displayName}</span>
+                                    </div>
+                                    <div className="summary-item">
+                                      <span className="summary-key">Verdict:</span>
+                                      <span className="summary-value">{engine.verdict || 'Unknown'}</span>
+                                    </div>
+                                    {engine.confidence !== undefined && (
+                                      <div className="summary-item">
+                                        <span className="summary-key">Confidence:</span>
+                                        <span className="summary-value">{Math.round(engine.confidence * 100)}%</span>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      ) : useMultiEngine ? (
+                        // Multi-engine mode but no detailed_results - show expected engines
+                        <>
+                          <div className="debug-info">
+                            <p style={{color: '#f85149', fontSize: '0.9rem', marginBottom: '1rem'}}>
+                              ⚠️ Multi-Engine Mode selected but detailed results not available. Expected engines:
+                            </p>
+                          </div>
+                          {/* Show expected multi-engine results */}
+                          {[
+                            {name: 'VirusTotal API', icon: '[VT]', desc: '70+ antivirus engines and threat intelligence'},
+                            {name: 'MalwareBazaar', icon: '[MB]', desc: 'Malware sample database and intelligence'},
+                            {name: 'Hybrid Analysis', icon: '[HA]', desc: 'Dynamic sandbox analysis and behavioral detection'},
+                            {name: 'Any.Run', icon: '[AR]', desc: 'Interactive malware analysis platform'},
+                            {name: 'AlienVault OTX', icon: '[OTX]', desc: 'Open threat intelligence community'},
+                            {name: 'NeuroSec Scanner', icon: '[NS]', desc: 'AI-powered local static analysis'}
+                          ].map((engine, index) => (
+                            <div key={index} className="engine-detail-card">
+                              <div className="engine-detail-header">
+                                <div className="engine-title-section">
+                                  <span className="engine-icon-large">{engine.icon}</span>
+                                  <div className="engine-title-info">
+                                    <h4 className="engine-title">{engine.name}</h4>
+                                    <span className="engine-description">{engine.desc}</span>
+                                  </div>
+                                </div>
+                                <div className="engine-verdict-section">
+                                  <span className="engine-verdict-large unknown">
+                                    Expected
+                                  </span>
+                                </div>
+                              </div>
+                              
+                              <div className="engine-detailed-response">
+                                <h5>Engine Status:</h5>
+                                <div className="response-summary">
+                                  <div className="summary-item">
+                                    <span className="summary-key">Status:</span>
+                                    <span className="summary-value">Should be analyzed by this engine in Multi-Engine Mode</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">Issue:</span>
+                                    <span className="summary-value">Results not received from backend</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      ) : (
+                        // Standard analysis - show available engines
+                        <>
+                          {result.virustotal && (
+                            <div className="engine-detail-card">
+                              <div className="engine-detail-header">
+                                <div className="engine-title-section">
+                                  <span className="engine-icon-large">[VT]</span>
+                                  <div className="engine-title-info">
+                                    <h4 className="engine-title">VirusTotal</h4>
+                                    <span className="engine-description">70+ antivirus engines and threat intelligence</span>
+                                  </div>
+                                </div>
+                                <div className="engine-verdict-section">
+                                  <span className={`engine-verdict-large ${(result.verdict || 'unknown').toLowerCase()}`}>
+                                    {result.verdict || 'Unknown'}
+                                  </span>
+                                </div>
+                              </div>
+                              
+                              <div className="engine-detailed-response">
+                                <h5>VirusTotal Response:</h5>
+                                <div className="response-summary">
+                                  <div className="summary-item">
+                                    <span className="summary-key">Threat Score:</span>
+                                    <span className="summary-value">{result.virustotal.threat_score}/{result.virustotal.total}</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">Detection Rate:</span>
+                                    <span className="summary-value">{result.virustotal.percentage}%</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">Malicious:</span>
+                                    <span className="summary-value">{result.virustotal.malicious}</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">Suspicious:</span>
+                                    <span className="summary-value">{result.virustotal.suspicious}</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">Clean:</span>
+                                    <span className="summary-value">{result.virustotal.clean}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                          
+                          {result.scanner && (
+                            <div className="engine-detail-card">
+                              <div className="engine-detail-header">
+                                <div className="engine-title-section">
+                                  <span className="engine-icon-large">[NS]</span>
+                                  <div className="engine-title-info">
+                                    <h4 className="engine-title">NeuroSec Scanner</h4>
+                                    <span className="engine-description">AI-powered local static analysis</span>
+                                  </div>
+                                </div>
+                                <div className="engine-verdict-section">
+                                  <span className={`engine-verdict-large ${(result.verdict || 'unknown').toLowerCase()}`}>
+                                    {result.verdict || 'Unknown'}
+                                  </span>
+                                  <div className="confidence-section">
+                                    <span className="confidence-label">Confidence:</span>
+                                    <div className={`confidence-bar-large ${getConfidenceBadgeClass(result.scanner.confidence)}`}>
+                                      <div className="confidence-fill" style={{width: `${result.scanner.confidence * 100}%`}}></div>
+                                      <span className="confidence-text">{Math.round(result.scanner.confidence * 100)}%</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                              
+                              <div className="engine-detailed-response">
+                                <h5>NeuroSec Scanner Response:</h5>
+                                <div className="response-summary">
+                                  <div className="summary-item">
+                                    <span className="summary-key">Family:</span>
+                                    <span className="summary-value">{result.scanner.family}</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">Confidence:</span>
+                                    <span className="summary-value">{Math.round(result.scanner.confidence * 100)}%</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">File Type:</span>
+                                    <span className="summary-value">{result.scanner.file_info?.type || 'Unknown'}</span>
+                                  </div>
+                                  <div className="summary-item">
+                                    <span className="summary-key">File Size:</span>
+                                    <span className="summary-value">{formatBytes(result.scanner.file_info?.size || 0)}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Details Tab */}
               <div className={`tab-content ${activeTab === 'details' ? 'active' : ''}`}>
                 {/* Enhanced Analysis Summary */}
@@ -865,8 +1142,8 @@ function App() {
                         </div>
                         <div className="info-item">
                           <div className="info-label">Assessment</div>
-                          <div className={`info-value entropy-${result.detailed_analysis.entropy_analysis.assessment.toLowerCase()}`}>
-                            {result.detailed_analysis.entropy_analysis.assessment}
+                          <div className={`info-value entropy-${(result.detailed_analysis?.entropy_analysis?.assessment || 'unknown').toLowerCase()}`}>
+                            {result.detailed_analysis?.entropy_analysis?.assessment || 'Unknown'}
                           </div>
                         </div>
                         <div className="info-item">
@@ -965,8 +1242,8 @@ function App() {
                         <div className="summary-item">
                           <span className="summary-emoji">🎯</span>
                           <span className="summary-label">Verdict:</span>
-                          <span className={`summary-value verdict-${result.verdict.toLowerCase()}`}>
-                            {result.verdict}
+                          <span className={`summary-value verdict-${(result.verdict || 'unknown').toLowerCase()}`}>
+                            {result.verdict || 'Unknown'}
                           </span>
                         </div>
                         
