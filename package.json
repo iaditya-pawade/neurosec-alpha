@@ -1,0 +1,30 @@
+{
+  "name": "neurosec-malware-scanner",
+  "version": "1.0.0",
+  "description": "Multi-Engine Malware Scanner with Real-Time Threat Intelligence",
+  "scripts": {
+    "build": "cd client && npm install && npm run build",
+    "start": "cd server && npm start",
+    "dev": "concurrently \"cd server && npm run dev\" \"cd client && npm start\"",
+    "install-all": "npm install && cd client && npm install && cd ../server && npm install"
+  },
+  "keywords": [
+    "malware",
+    "scanner",
+    "cybersecurity",
+    "threat-intelligence",
+    "multi-engine",
+    "virustotal",
+    "react",
+    "nodejs"
+  ],
+  "author": "Aditya Pawade",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aditya-pawade/Neurosec-Malware-Scanner.git"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
