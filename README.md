@@ -19,7 +19,7 @@ An advanced malware detection system combining VirusTotal API with static analys
 
 - **Node.js** (v14 or higher)
 - **Python** (v3.7 or higher)
-- **VirusTotal API Key** (free account available at [VirusTotal](https://www.virustotal.com/gui/join-us))
+- **VirusTotal API Key** (free account available at [VirusTotal](https://www.virustotal.com/gui/join-us)) any other api keys also...
 
 ## 🛠️ Quick Setup
 
