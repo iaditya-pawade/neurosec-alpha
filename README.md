@@ -2,6 +2,8 @@
 
 An advanced malware detection system combining VirusTotal API with static analysis and YARA rules for explainable malware detection.
 
+**🌟 Now Live on Vercel! Deployed with multi-engine threat intelligence.**
+
 ## 🚀 Features
 
 - **VirusTotal Integration**: Upload files to VirusTotal for community-based detection
