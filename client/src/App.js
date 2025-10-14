@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import axios from "axios";
 import "./App.css";
 
+// API Configuration - works for both development and production
+const API_BASE_URL = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5001';
+
 function App() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [result, setResult] = useState(null);
@@ -39,8 +42,8 @@ function App() {
 
     try {
       const endpoint = useMultiEngine ? 
-        "http://localhost:5001/api/multi-engine/analyze-hash" : 
-        "http://localhost:5001/api/hash-lookup";
+        `${API_BASE_URL}/api/multi-engine/analyze-hash` : 
+        `${API_BASE_URL}/api/hash-lookup`;
       
       const response = await axios.post(endpoint, {
         hash: cleanHash,
@@ -92,11 +95,11 @@ function App() {
       // Choose endpoint based on engine mode
       let endpoint;
       if (useMultiEngine) {
-        endpoint = "http://localhost:5001/api/multi-engine/analyze";
+        endpoint = `${API_BASE_URL}/api/multi-engine/analyze`;
       } else {
         endpoint = useTestMode ? 
-          "http://localhost:5001/api/test-scanner" : 
-          "http://localhost:5001/api/upload";
+          `${API_BASE_URL}/api/test-scanner` : 
+          `${API_BASE_URL}/api/upload`;
       }
       
       const response = await axios.post(

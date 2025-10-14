@@ -1246,12 +1246,18 @@ app.get("/api/multi-engine/health", async (req, res) => {
   }
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server is running on http://localhost:${PORT} 🚀`);
-  console.log(`🔧 Multi-engine scanner endpoints available:`);
-  console.log(`   POST /api/multi-engine/analyze - Enhanced file analysis`);
-  console.log(`   POST /api/multi-engine/analyze-hash - Hash-only analysis`);
-  console.log(`   GET  /api/multi-engine/status - Engine status`);
-  console.log(`   GET  /api/multi-engine/health - Health check`);
-  console.log(`📡 Server bound to all interfaces (0.0.0.0:${PORT})`);
-});
+// Start server only if not in Vercel serverless environment
+if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server is running on http://localhost:${PORT} 🚀`);
+    console.log(`🔧 Multi-engine scanner endpoints available:`);
+    console.log(`   POST /api/multi-engine/analyze - Enhanced file analysis`);
+    console.log(`   POST /api/multi-engine/analyze-hash - Hash-only analysis`);
+    console.log(`   GET  /api/multi-engine/status - Engine status`);
+    console.log(`   GET  /api/multi-engine/health - Health check`);
+    console.log(`📡 Server bound to all interfaces (0.0.0.0:${PORT})`);
+  });
+}
+
+// Export for Vercel serverless
+module.exports = app;
