@@ -77,3 +77,4 @@ temp/
 
 # API Keys (keep as examples)
 server/.env
+.vercel

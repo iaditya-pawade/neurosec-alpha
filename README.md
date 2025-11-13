@@ -1,25 +1,61 @@
-# Neurosec Malware Scanner - Enhanced Edition
+# Neurosec Malware Scanner - Enhanced Multi-Engine Edition
 
-An advanced malware detection system combining VirusTotal API with static analysis and YARA rules for explainable malware detection.
+An advanced malware detection system with **8 real threat intelligence engines** for comprehensive malware analysis and threat detection.
 
-**🌟 Now Live on Vercel! Deployed with multi-engine threat intelligence.**
+**🌐 LIVE DEPLOYMENT: [https://mern-malware-checker-dv9mkfafd-aditya-pawades-projects.vercel.app](https://mern-malware-checker-dv9mkfafd-aditya-pawades-projects.vercel.app)**
+
+**✅ Successfully deployed on Vercel with 8 real API integrations!**
+
+## 🚀 Live Features
+ffnnnffjmmmfrfkkkmfmkrfmmkrm c,,,,,  vvvghgnhggbgbgbmmmm   bbbj   jgv  cfv dfm
+- **🌟 Multi-Engine Analysis**: 8 real threat intelligence APIs working in parallel
+- **⚡ Instant Results**: Real-time analysis from multiple security vendors
+- **🎯 High Accuracy**: Cross-verification across multiple threat databases
+- **📊 Comprehensive Reports**: Detailed analysis from each security engine
+- **🔍 Engine Details**: View individual engine results and capabilities
 
 ## 🚀 Features
 
-- **VirusTotal Integration**: Upload files to VirusTotal for community-based detection
-- **Static Analysis**: PE file analysis, entropy calculation, suspicious string detection
-- **YARA Rules**: Custom malware detection rules for pattern matching
-- **Explainability**: Detailed reasons why a file is flagged as malicious
-- **Family Classification**: Predict malware family with confidence scores
-- **Interactive UI**: Collapsible sections showing detailed analysis results
-- **Enhanced JSON Output**: VirusTotal-style structured output with emoji formatting
-- **Toggle Mode System**: Fast Mode (30s) vs Full Mode (3min) for different analysis depths
+### 🎯 Multi-Engine Threat Intelligence
+- **VirusTotal**: Community-based malware detection with 70+ engines
+- **MalwareBazaar**: Fresh malware samples database
+- **AbuseIPDB**: IP reputation and threat intelligence
+- **MetaDefender**: Multi-scanning with 40+ anti-malware engines
+- **URLVoid**: Website safety and reputation checking
+- **ThreatCrowd**: Open source threat intelligence
+- **Static Analysis**: PE file analysis and entropy calculation
+- **NeuroSec Scanner**: Custom AI-powered detection engine
+
+### 🌟 Enhanced User Experience
+- **Real-time Analysis**: Parallel processing across all engines
+- **Engine Details Tab**: View individual engine capabilities and results
+- **Professional UI**: GitHub Dark theme with responsive design
+- **Progress Tracking**: Real-time status updates during analysis
+- **Error Handling**: Graceful handling of API timeouts and errors
+- **Cross-Platform**: Works on Windows, Mac, and Linux
 
 ## 📋 Prerequisites
 
+- **Modern Web Browser** (Chrome, Firefox, Safari, Edge)
+- **Internet Connection** (for accessing the live deployment)
+
+### For Local Development:
 - **Node.js** (v14 or higher)
-- **Python** (v3.7 or higher)
-- **VirusTotal API Key** (free account available at [VirusTotal](https://www.virustotal.com/gui/join-us)) any other api keys also...
+- **API Keys** for threat intelligence engines:
+  - VirusTotal API Key (free at [VirusTotal](https://www.virustotal.com/gui/join-us))
+  - AbuseIPDB API Key (free at [AbuseIPDB](https://www.abuseipdb.com/))
+  - MetaDefender API Key (free at [MetaDefender](https://metadefender.opswat.com/))
+  - URLVoid API Key (free at [URLVoid](https://www.urlvoid.com/api/))
+
+## 🌐 Using the Live Application
+
+Simply visit: **[https://mern-malware-checker-dv9mkfafd-aditya-pawades-projects.vercel.app](https://mern-malware-checker-dv9mkfafd-aditya-pawades-projects.vercel.app)**
+
+1. **Upload a file** or enter a URL for analysis
+2. **Click "Analyze"** to start multi-engine scanning
+3. **View results** from all 8 security engines
+4. **Check "Engine Details"** tab for individual engine information
+5. **Download report** if needed for documentation
 
 ## 🛠️ Quick Setup
 

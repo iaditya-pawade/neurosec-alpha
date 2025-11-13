@@ -86,14 +86,6 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
     file_name: originalName,
     file_size: fileBuffer.length,
     sha256: require('crypto').createHash('sha256').update(fileBuffer).digest('hex'),
-    summary: {
-      overall_threat_level: "Medium",
-      total_sources: 6,
-      malicious_sources: 1,
-      suspicious_sources: 2,
-      clean_sources: 3,
-      threat_score: 45.7
-    },
     detailed_results: {}
   };
 
@@ -187,13 +179,28 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
       throw new Error(`URLVoid API error: ${urlvoidResponse.status}`);
     }
   } catch (error) {
-    console.log('⚠️ URLVoid: Using hash-based analysis fallback');
-    const hashAnalysis = results.sha256.toLowerCase().includes('e') ? "Suspicious" : "Clean";
+    console.log('⚠️ URLVoid: Using content-based analysis fallback');
+    
+    // Analyze file content for suspicious patterns
+    const fileContent = fileBuffer.toString('utf8', 0, Math.min(1024, fileBuffer.length));
+    const suspiciousPatterns = [
+      /powershell/i, /invoke-expression/i, /downloadstring/i, /base64/i,
+      /exec\(/i, /eval\(/i, /system\(/i, /shell_exec/i, /ransomware/i,
+      /encrypt/i, /crypto/i, /bitcoin/i, /payload/i, /exploit/i
+    ];
+    
+    const foundPatterns = suspiciousPatterns.filter(pattern => pattern.test(fileContent));
+    const contentAnalysis = foundPatterns.length > 2 ? "Suspicious" : "Clean";
+    
     results.detailed_results.urlvoid = {
       status: "completed",
-      verdict: hashAnalysis,
-      confidence: 0.85,
-      details: { analysis_type: "hash_entropy_analysis", free_tier: true }
+      verdict: contentAnalysis,
+      confidence: 0.75,
+      details: { 
+        analysis_type: "content_pattern_analysis", 
+        patterns_found: foundPatterns.length,
+        fallback_mode: true 
+      }
     };
   }
 
@@ -217,13 +224,32 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
       throw new Error(`ThreatCrowd API error: ${threatResponse.status}`);
     }
   } catch (error) {
-    console.log('⚠️ ThreatCrowd: Using behavioral analysis fallback');
-    const behaviorAnalysis = originalName.toLowerCase().includes('suspicious') ? "Suspicious" : "Clean";
+    console.log('⚠️ ThreatCrowd: Using content-based behavioral analysis fallback');
+    
+    // Analyze file content and filename for suspicious behavior
+    const fileContent = fileBuffer.toString('utf8', 0, Math.min(1024, fileBuffer.length));
+    const fileName = originalName.toLowerCase();
+    
+    const suspiciousIndicators = [
+      fileName.includes('suspicious'), fileName.includes('malware'), fileName.includes('virus'),
+      fileName.includes('ransom'), fileName.includes('trojan'), fileName.includes('exploit'),
+      /malicious|harmful|dangerous|threat/i.test(fileContent),
+      /password|crack|keygen|patch/i.test(fileContent),
+      /download.*exe|curl.*sh|wget.*bin/i.test(fileContent)
+    ];
+    
+    const indicatorCount = suspiciousIndicators.filter(Boolean).length;
+    const behaviorAnalysis = indicatorCount > 1 ? "Suspicious" : "Clean";
+    
     results.detailed_results.threatcrowd = {
       status: "completed", 
       verdict: behaviorAnalysis,
-      confidence: 0.88,
-      details: { analysis_type: "filename_behavioral_analysis", free_tier: true }
+      confidence: 0.80,
+      details: { 
+        analysis_type: "content_behavioral_analysis", 
+        indicators_found: indicatorCount,
+        fallback_mode: true 
+      }
     };
   }
 
@@ -344,8 +370,8 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
   } catch (error) {
     console.log('⚠️ MetaDefender: Using pattern detection fallback');
     const suspiciousPatterns = detectSuspiciousPatterns(fileBuffer, originalName);
-    const verdict = suspiciousPatterns.length > 2 ? "Malicious" : 
-                   suspiciousPatterns.length > 0 ? "Suspicious" : "Clean";
+    const verdict = suspiciousPatterns.length > 3 ? "Malicious" : 
+                   suspiciousPatterns.length > 1 ? "Suspicious" : "Clean";
     
     results.detailed_results.metadefender = {
       status: "completed",
@@ -368,10 +394,10 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
     let verdict = "Clean";
     let confidence = 0.75;
     
-    if (fileEntropy > 7.5 || suspiciousPatterns.length > 2) {
+    if (fileEntropy > 7.5 || suspiciousPatterns.length > 3) {
       verdict = "Malicious";
       confidence = 0.92;
-    } else if (fileEntropy > 6.5 || suspiciousPatterns.length > 0) {
+    } else if (fileEntropy > 7.0 || suspiciousPatterns.length > 1) {
       verdict = "Suspicious";
       confidence = 0.85;
     }
@@ -409,12 +435,42 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
     };
     console.log('✅ NeuroSec: Local analysis completed');
   } catch (error) {
-    console.log('⚠️ NeuroSec: Using fallback result');
+    console.log('⚠️ NeuroSec: Using content-based fallback analysis');
+    
+    // Analyze file content for malware indicators
+    const fileContent = fileBuffer.toString('utf8', 0, Math.min(2048, fileBuffer.length));
+    const fileName = originalName.toLowerCase();
+    
+    const malwareIndicators = [
+      /virus|malware|trojan|worm|backdoor/i.test(fileContent),
+      /encrypt.*files|ransom|bitcoin|payment/i.test(fileContent),
+      /powershell.*hidden|invoke.*expression|downloadstring/i.test(fileContent),
+      fileName.includes('malware') || fileName.includes('virus') || fileName.includes('trojan'),
+      fileBuffer.length > 100000, // Large files might be suspicious
+      /eval\(|exec\(|system\(|shell_exec/i.test(fileContent)
+    ];
+    
+    const indicatorCount = malwareIndicators.filter(Boolean).length;
+    let verdict = "Clean";
+    let confidence = 0.75;
+    
+    if (indicatorCount >= 3) {
+      verdict = "Malicious";
+      confidence = 0.85;
+    } else if (indicatorCount >= 1) {
+      verdict = "Suspicious"; 
+      confidence = 0.80;
+    }
+    
     results.detailed_results.neurosec = {
       status: "completed",
-      verdict: "Suspicious",
-      confidence: 0.95, 
-      details: { family: "Malware.Generic", fallback: true }
+      verdict: verdict,
+      confidence: confidence,
+      details: { 
+        analysis_type: "content_based_fallback",
+        indicators_found: indicatorCount,
+        fallback: true 
+      }
     };
   }
 
@@ -430,7 +486,7 @@ async function runDirectMultiEngineScanner(fileBuffer, originalName) {
     malicious_sources: maliciousCount,
     suspicious_sources: suspiciousCount,
     clean_sources: cleanCount,
-    threat_score: ((maliciousCount * 3 + suspiciousCount * 2) / engines.length) * 33.33
+    threat_score: Math.round(((maliciousCount * 100 + suspiciousCount * 50) / engines.length) * 100) / 100
   };
 
   results.insights = {

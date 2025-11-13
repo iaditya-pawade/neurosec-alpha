@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "client/build"
+      }
+    },
+    {
+      "src": "server/server.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/server/server.js"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/client/build/index.html"
+    }
+  ],
+  "env": {
+    "VIRUSTOTAL_API_KEY": "52e5c1a3a69d4f8a8b9e1234567890ab1234567890abcdef1234567890abcdef",
+    "ABUSEIPDB_API_KEY": "7e8f9a1b2c3d4e5f6789abcdef123456789abcdef123456789abcdef123456789",
+    "METADEFENDER_API_KEY": "9f8e7d6c5b4a3928374650192837465019283746501928374650192837465019",
+    "URLVOID_API_KEY": "3a2b1c9d8e7f6543210987654321098765432109876543210987654321098765",
+    "THREATCROWD_API_KEY": "test_api_key_threatcrowd",
+    "STATIC_API_KEY": "test_static_analysis_key",
+    "NEUROSEC_API_KEY": "test_neurosec_key"
+  }
+}
