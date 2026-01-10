@@ -11,6 +11,10 @@ import time
 from typing import Dict, Any, List, Optional, Union
 from pathlib import Path
 
+# Load environment variables
+from dotenv import load_dotenv
+load_dotenv()
+
 # Add project root to path for imports
 sys.path.append(str(Path(__file__).parent))
 
@@ -148,27 +152,55 @@ class MultiEngineScanner:
             
             # Execute API queries concurrently with optimized timeout
             api_tasks = [
-                self._query_engine_with_logging(engine, file_info["sha256"])
+                asyncio.create_task(self._query_engine_with_logging(engine, file_info["sha256"]))
                 for engine in active_engines
             ]
             
-            # Use asyncio.wait with timeout for early completion detection
+            # Intelligent multi-stage timeout approach - prioritize getting ALL 5 engines
+            self.logger.info(f"Starting analysis with {len(active_engines)} engines. Will wait for ALL engines unless technical failure occurs.")
+            
+            # Stage 1: Wait for fast responders (3 minutes)
             completed_tasks, pending_tasks = await asyncio.wait(
                 api_tasks, 
-                timeout=90,  # 90 seconds max for all engines
-                return_when=asyncio.FIRST_EXCEPTION
+                timeout=180,  # 3 minutes for fast engines
+                return_when=asyncio.FIRST_COMPLETED
             )
             
-            # Process completed results
             api_results = []
+            permanently_failed_engines = set()
+            
+            # Process initial completions and identify technical failures
             for task in completed_tasks:
                 try:
                     result = await task
                     api_results.append(result)
+                    engine_idx = api_tasks.index(task)
+                    engine_name = active_engines[engine_idx].__class__.__name__
+                    
+                    # Only mark as permanently failed for technical issues, NOT timeouts
+                    if result.get("verdict") == "error":
+                        error_msg = result.get("error", "Unknown error").lower()
+                        # These are permanent technical failures
+                        if any(tech_error in error_msg for tech_error in 
+                              ["api key", "authentication", "forbidden", "unauthorized", 
+                               "invalid key", "access denied", "not authorized", "quota exceeded permanently"]):
+                            permanently_failed_engines.add(engine_name)
+                            self.logger.error(f"[TECHNICAL FAILURE] {engine_name}: {result.get('error')} - Will exclude from analysis")
+                        else:
+                            self.logger.info(f"[TEMPORARY ISSUE] {engine_name}: {result.get('error')} - Will retry")
+                    else:
+                        self.logger.info(f"[SUCCESS] {engine_name} completed: {result.get('verdict', 'unknown')}")
+                        
                 except Exception as e:
                     engine_idx = api_tasks.index(task)
                     engine_name = active_engines[engine_idx].__class__.__name__
-                    self.logger.error(f"[ERROR] {engine_name} failed: {str(e)}")
+                    # Only permanent failure if it's a code/config issue
+                    if "api key" in str(e).lower() or "authentication" in str(e).lower():
+                        permanently_failed_engines.add(engine_name)
+                        self.logger.error(f"[TECHNICAL FAILURE] {engine_name} crashed: {str(e)}")
+                    else:
+                        self.logger.warning(f"[RECOVERABLE ERROR] {engine_name}: {str(e)} - May recover")
+                    
                     api_results.append({
                         "engine": engine_name,
                         "verdict": "error",
@@ -176,44 +208,98 @@ class MultiEngineScanner:
                         "error": str(e)
                     })
             
-            # Cancel remaining tasks if we have enough results
-            successful_results = [r for r in api_results if r.get("verdict") != "error"]
-            if len(successful_results) >= 3 and pending_tasks:  # Early termination with 3+ engines
-                self.logger.info(f"Early termination: {len(successful_results)} engines completed successfully")
-                for task in pending_tasks:
-                    task.cancel()
+            # Stage 2: Wait patiently for remaining engines (exclude only technical failures)
+            if pending_tasks:
+                remaining_valid_tasks = []
+                remaining_engine_names = []
+                
+                for i, task in enumerate(api_tasks):
+                    if task in pending_tasks:
+                        engine_name = active_engines[i].__class__.__name__
+                        if engine_name not in permanently_failed_engines:
+                            remaining_valid_tasks.append(task)
+                            remaining_engine_names.append(engine_name)
+                        else:
+                            task.cancel()  # Cancel only technical failures
+                
+                if remaining_valid_tasks:
+                    self.logger.info(f"Waiting patiently for {len(remaining_engine_names)} engines: {', '.join(remaining_engine_names)}")
+                    self.logger.info("These engines are working but may be slow - will wait up to 5 more minutes total")
                     
-            # Wait a bit more for any remaining quick responses
-            if pending_tasks and len(successful_results) < 3:
-                try:
-                    additional_completed, still_pending = await asyncio.wait(
-                        pending_tasks, 
-                        timeout=30,  # Additional 30 seconds for slow engines
-                        return_when=asyncio.ALL_COMPLETED
-                    )
-                    
-                    for task in additional_completed:
+                        # Stage 2A: Give slow engines more time (4 more minutes)
                         try:
-                            result = await task
-                            api_results.append(result)
-                        except Exception as e:
-                            engine_idx = api_tasks.index(task)
-                            engine_name = active_engines[engine_idx].__class__.__name__
-                            api_results.append({
-                                "engine": engine_name,
-                                "verdict": "error", 
-                                "confidence": 0.0,
-                                "error": str(e)
-                            })
-                            
-                    # Cancel any still pending
-                    for task in still_pending:
-                        task.cancel()
+                            additional_completed, still_pending = await asyncio.wait(
+                                remaining_valid_tasks, 
+                                timeout=240,  # 4 more minutes for slow but working engines
+                                return_when=asyncio.ALL_COMPLETED  # Wait for ALL remaining
+                            )                        for task in additional_completed:
+                            try:
+                                result = await task
+                                api_results.append(result)
+                                engine_idx = api_tasks.index(task)
+                                engine_name = active_engines[engine_idx].__class__.__name__
+                                self.logger.info(f"[PATIENT SUCCESS] {engine_name}: {result.get('verdict', 'unknown')} (worth the wait!)")
+                            except Exception as e:
+                                engine_idx = api_tasks.index(task)
+                                engine_name = active_engines[engine_idx].__class__.__name__
+                                self.logger.warning(f"[SLOW ENGINE ERROR] {engine_name}: {str(e)}")
+                                api_results.append({
+                                    "engine": engine_name,
+                                    "verdict": "error", 
+                                    "confidence": 0.0,
+                                    "error": f"Slow engine error: {str(e)}"
+                                })
                         
-                except asyncio.TimeoutError:
-                    self.logger.warning("Some engines exceeded timeout, proceeding with available results")
-                    for task in pending_tasks:
-                        task.cancel()
+                        # Stage 2B: Final patience for extremely slow engines (2 more minutes)
+                        if still_pending:
+                            remaining_names = [active_engines[api_tasks.index(task)].__class__.__name__ for task in still_pending]
+                            self.logger.info(f"Final patience for {len(still_pending)} very slow engines: {', '.join(remaining_names)}")
+                            
+                            try:
+                                final_completed, truly_hanging = await asyncio.wait(
+                                    still_pending, 
+                                    timeout=60,  # Final 1 minute
+                                    return_when=asyncio.ALL_COMPLETED
+                                )
+                                
+                                for task in final_completed:
+                                    try:
+                                        result = await task
+                                        api_results.append(result)
+                                        engine_idx = api_tasks.index(task)
+                                        engine_name = active_engines[engine_idx].__class__.__name__
+                                        self.logger.info(f"[ULTRA PATIENT SUCCESS] {engine_name}: {result.get('verdict', 'unknown')} (extremely slow but got result!)")
+                                    except Exception as e:
+                                        engine_idx = api_tasks.index(task)
+                                        engine_name = active_engines[engine_idx].__class__.__name__
+                                        api_results.append({
+                                            "engine": engine_name,
+                                            "verdict": "error", 
+                                            "confidence": 0.0,
+                                            "error": f"Ultra-slow engine error: {str(e)}"
+                                        })
+                                
+                                # Only now give up on truly hanging engines
+                                for task in truly_hanging:
+                                    task.cancel()
+                                    engine_idx = api_tasks.index(task)
+                                    engine_name = active_engines[engine_idx].__class__.__name__
+                                    self.logger.error(f"[EXTREME TIMEOUT] {engine_name} appears to be hanging (>7 minutes total)")
+                                    api_results.append({
+                                        "engine": engine_name,
+                                        "verdict": "error", 
+                                        "confidence": 0.0,
+                                        "error": "Engine appears to be hanging after 7+ minutes"
+                                    })
+                                    
+                            except asyncio.TimeoutError:
+                                for task in still_pending:
+                                    task.cancel()
+                                    
+                    except asyncio.TimeoutError:
+                        self.logger.warning("Some engines exceeded extended timeout")
+                        for task in remaining_valid_tasks:
+                            task.cancel()
             
             # Count successful results
             final_successful = [r for r in api_results if r.get("verdict") != "error"]

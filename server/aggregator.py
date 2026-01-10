@@ -28,12 +28,19 @@ class MultiEngineAggregator:
         
         # Engine weights for threat scoring (optimized for collective analysis)
         self.engine_weights = {
-            "VirusTotalAPI": 0.28,      # High weight - most comprehensive
-            "MalwareBazaarAPI": 0.25,   # High confidence - known malware database
-            "HybridAnalysisAPI": 0.22,  # Detailed sandbox analysis
-            "AlienVaultOTXAPI": 0.12,   # Threat intelligence context
-            "AnyRunAPI": 0.18,          # Interactive sandbox analysis
-            "ScannerEngine": 0.10       # Local static analysis
+            "VirusTotalAPI": 0.50,      # Increased weight - most comprehensive and reliable
+            "MalwareBazaarAPI": 0.20,   # High confidence - known malware database
+            "HybridAnalysisAPI": 0.15,  # Detailed sandbox analysis
+            "AlienVaultOTXAPI": 0.08,   # Threat intelligence context
+            "AnyRunAPI": 0.15,          # Interactive sandbox analysis
+            "ScannerEngine": 0.12       # Local static analysis
+        }
+        
+        # Minimum weights when only subset of engines work
+        self.minimum_weights = {
+            "VirusTotalAPI": 0.70,      # When VT is only major engine working
+            "MalwareBazaarAPI": 0.35,   # When MB is primary
+            "HybridAnalysisAPI": 0.25   # Sandbox analysis fallback
         }
         
         # Verdict priority mapping
@@ -117,6 +124,7 @@ class MultiEngineAggregator:
     def _calculate_threat_score(self, results: List[Dict[str, Any]]) -> Tuple[float, ThreatLevel]:
         """
         Calculate weighted threat score based on all engine results
+        Enhanced to handle engine failures and improve malicious detection
         
         Args:
             results: List of valid API results
@@ -130,13 +138,40 @@ class MultiEngineAggregator:
         total_weighted_score = 0.0
         total_weight = 0.0
         
+        # Check which engines responded successfully
+        responding_engines = [r.get("engine", "") for r in results if r.get("verdict") not in ["error", "unknown"]]
+        
         for result in results:
             engine_name = result.get("engine", "")
             verdict = result.get("verdict", "unknown")
             confidence = result.get("confidence", 0.0)
             
-            # Get engine weight
+            # Skip unknown/error results for scoring but log them
+            if verdict in ["unknown", "error"]:
+                self.logger.debug(f"Skipping {engine_name} with verdict: {verdict}")
+                continue
+            
+            # Get base weight
             weight = self.engine_weights.get(engine_name, 0.1)
+            
+            # Apply minimum weight adjustment if few engines responding
+            if len(responding_engines) <= 2 and engine_name in self.minimum_weights:
+                weight = max(weight, self.minimum_weights[engine_name])
+            
+            # Special handling for VirusTotal malicious verdicts
+            if engine_name == "VirusTotalAPI" and verdict == "malicious":
+                # Extract malicious count from VT details
+                details = result.get("details", {})
+                malicious_count = details.get("malicious_count", 0)
+                total_engines = details.get("total_engines", 1)
+                
+                # If VT shows high malicious detection (like 66/69), boost confidence
+                if malicious_count > 0 and total_engines > 0:
+                    vt_ratio = malicious_count / total_engines
+                    if vt_ratio >= 0.8:  # 80%+ detection rate
+                        confidence = min(confidence * 1.5, 0.98)  # Boost confidence
+                        weight = min(weight * 1.3, 0.8)  # Boost weight
+                        self.logger.info(f"VT high detection: {malicious_count}/{total_engines} - boosting score")
             
             # Get base score from verdict
             base_score = self.verdict_scores.get(verdict, 0.0)
@@ -146,10 +181,18 @@ class MultiEngineAggregator:
             
             total_weighted_score += weighted_score
             total_weight += weight
+            
+            self.logger.debug(f"{engine_name}: verdict={verdict}, conf={confidence:.2f}, weight={weight:.2f}, score={weighted_score:.3f}")
         
-        # Normalize score
+        # Normalize score with minimum threshold adjustment
         if total_weight > 0:
             final_score = min(total_weighted_score / total_weight, 1.0)
+            
+            # Apply minimum threat threshold for known malicious files
+            malicious_engines = [r for r in results if r.get("verdict") == "malicious"]
+            if malicious_engines and final_score < 0.6:
+                self.logger.info(f"Malicious detected by {len(malicious_engines)} engines - applying minimum threshold")
+                final_score = max(final_score, 0.65)
         else:
             final_score = 0.0
         

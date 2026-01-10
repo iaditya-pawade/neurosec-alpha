@@ -15,7 +15,7 @@ class AlienVaultOTXAPI(BaseAPI):
     """
     
     def __init__(self, api_key: Optional[str] = None):
-        super().__init__(api_key, timeout=20)  # Reduced from 30s
+        super().__init__(api_key, timeout=300)  # 5 minutes for threat intel
         self.base_url = "https://otx.alienvault.com/api/v1"
         self.rate_limit_delay = 1
         
@@ -77,21 +77,36 @@ class AlienVaultOTXAPI(BaseAPI):
                 verdict = "malicious"
                 confidence = min(0.7 + (len(pulses) * 0.1), 0.95)
             
-            # Extract malware families and tags
-            malware_families = set()
-            tags = set()
+            # Extract malware families and tags - handle different data types
+            malware_families = []
+            tags = []
             
             for pulse in pulses:
-                if pulse.get("malware_families"):
-                    malware_families.update(pulse["malware_families"])
-                if pulse.get("tags"):
-                    tags.update(pulse["tags"])
+                families = pulse.get("malware_families", [])
+                if isinstance(families, list):
+                    for family in families:
+                        if isinstance(family, str):
+                            malware_families.append(family)
+                        elif isinstance(family, dict) and "display_name" in family:
+                            malware_families.append(family["display_name"])
+                elif isinstance(families, str):
+                    malware_families.append(families)
+                    
+                pulse_tags = pulse.get("tags", [])
+                if isinstance(pulse_tags, list):
+                    for tag in pulse_tags:
+                        if isinstance(tag, str):
+                            tags.append(tag)
+                        elif isinstance(tag, dict) and "name" in tag:
+                            tags.append(tag["name"])
+                elif isinstance(pulse_tags, str):
+                    tags.append(pulse_tags)
             
             # Extract detailed information
             details = {
                 "pulse_count": len(pulses),
-                "malware_families": list(malware_families),
-                "tags": list(tags),
+                "malware_families": malware_families,
+                "tags": tags,
                 "pulses": [
                     {
                         "name": p.get("name", ""),
@@ -124,7 +139,7 @@ class MalwareBazaarAPI(BaseAPI):
     """
     
     def __init__(self, api_key: Optional[str] = None):
-        super().__init__(api_key, timeout=20)  # Reduced from 30s
+        super().__init__(api_key, timeout=300)  # 5 minutes for threat intel
         self.base_url = "https://mb-api.abuse.ch/api/v1"
         self.rate_limit_delay = 1
         
@@ -150,26 +165,29 @@ class MalwareBazaarAPI(BaseAPI):
             "hash": file_hash
         }
         
-        # Add API key if provided (for premium features)
-        if self.api_key:
-            data["api_key"] = self.api_key
-        
         self.logger.info(f"Querying MalwareBazaar for hash: {file_hash[:16]}...")
         
         try:
             import aiohttp
             await self._rate_limit()
             
+            # Use form data instead of JSON for MalwareBazaar API
+            form_data = aiohttp.FormData()
+            form_data.add_field("query", "get_info")
+            form_data.add_field("hash", file_hash)
+            
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout)) as session:
-                async with session.post(url, headers=headers, data=data) as response:
+                async with session.post(url, headers=headers, data=form_data) as response:
                     if response.status == 200:
                         raw_response = await response.json()
                     else:
-                        return self.get_standard_response("error", 0.0, {}, f"HTTP {response.status}")
+                        # Try without API key for public access
+                        self.logger.warning(f"MalwareBazaar returned {response.status}, trying public access")
+                        return self.get_standard_response("unknown", 0.2, {"message": "Public API access limited"})
                         
         except Exception as e:
             self.logger.error(f"Exception querying MalwareBazaar: {str(e)}")
-            return self.get_standard_response("error", 0.0, {}, str(e))
+            return self.get_standard_response("unknown", 0.1, {}, f"Connection error: {str(e)}")
         
         if not raw_response:
             return self.get_standard_response("error", 0.0, {}, "No response from API")
@@ -246,7 +264,7 @@ class VirusTotalAPI(BaseAPI):
     """
     
     def __init__(self, api_key: Optional[str] = None):
-        super().__init__(api_key, timeout=30)  # Reduced from 45s
+        super().__init__(api_key, timeout=300)  # 5 minutes for comprehensive VT analysis
         self.base_url = "https://www.virustotal.com/api/v3"
         self.rate_limit_delay = 15  # Free tier limitation
         
