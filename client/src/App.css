@@ -78,7 +78,255 @@ h1 {
   box-shadow: 0 8px 24px rgba(31, 111, 235, 0.1);
 }
 
-/* Mode Toggle Styles */
+/* VirusTotal-style Dashboard */
+.vt-dashboard-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #1a1f2e 0%, #16213e 100%);
+  border-radius: 12px;
+  border: 1px solid var(--gh-border);
+  margin-bottom: 1.5rem;
+}
+
+.community-score-section {
+  flex-shrink: 0;
+}
+
+.community-score-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: rgba(13, 17, 23, 0.6);
+  border-radius: 8px;
+  border: 1px solid #30363d;
+}
+
+.circular-progress {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-content {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.detection-count {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.detection-separator {
+  font-size: 0.875rem;
+  color: #8b949e;
+  line-height: 1;
+}
+
+.community-label {
+  font-size: 0.75rem;
+  color: #8b949e;
+  text-align: center;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.file-main-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.detection-status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.status-icon {
+  font-size: 1.25rem;
+}
+
+.status-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.detection-ratio {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #f85149;
+}
+
+.detection-label {
+  font-size: 0.875rem;
+  color: #8b949e;
+}
+
+.file-hash-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.hash-display {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 0.875rem;
+  color: var(--gh-text);
+  word-break: break-all;
+}
+
+.file-name-display {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--gh-text);
+}
+
+.file-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.file-tag {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid;
+}
+
+.tag-powershell {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: #3b82f6;
+  color: #60a5fa;
+}
+
+.tag-executable {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+.tag-document {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: #22c55e;
+  color: #4ade80;
+}
+
+.tag-threat-detected {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: #ef4444;
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.tag-suspicious-behavior {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: #f59e0b;
+  color: #fcd34d;
+  font-weight: 600;
+}
+
+.tag-trojan {
+  background: rgba(220, 38, 38, 0.15);
+  border-color: #dc2626;
+  color: #f87171;
+}
+
+.tag-ai-detection {
+  background: rgba(168, 85, 247, 0.15);
+  border-color: #a855f7;
+  color: #c084fc;
+}
+
+.tag-script-based {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
+
+.tag-ransomware {
+  background: rgba(127, 29, 29, 0.2);
+  border-color: #7f1d1d;
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.tag-uri-pattern {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: #f59e0b;
+  color: #fbbf24;
+}
+
+.tag-detect-debug-environment {
+  background: rgba(168, 85, 247, 0.1);
+  border-color: #a855f7;
+  color: #c084fc;
+}
+
+.tag-long-sleeps, .tag-long-base64 {
+  background: rgba(156, 163, 175, 0.1);
+  border-color: #9ca3af;
+  color: #d1d5db;
+}
+
+.file-metadata {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.metadata-item {
+  text-align: right;
+}
+
+.metadata-label {
+  font-size: 0.75rem;
+  color: #8b949e;
+  margin-bottom: 0.25rem;
+}
+
+.metadata-value {
+  font-size: 0.875rem;
+  color: var(--gh-text);
+  font-weight: 500;
+}
+
+.file-icon-large {
+  font-size: 2.5rem;
+  margin-top: 0.5rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .vt-dashboard-header {
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  
+  .file-metadata {
+    align-items: flex-start;
+  }
+  
+  .metadata-item {
+    text-align: left;
+  }
+}
 .mode-toggle {
   display: flex;
   flex-direction: column;
@@ -2119,4 +2367,543 @@ h1 {
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+}
+
+/* Threat Intelligence Styles */
+.threat-intel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.intel-card {
+  background: var(--gh-surface);
+  border: 1px solid var(--gh-border);
+  border-radius: 12px;
+  padding: 1.5rem;
+  transition: all 0.3s ease;
+}
+
+.intel-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+.intel-card.malicious {
+  border-left: 4px solid var(--gh-danger);
+}
+
+.intel-card.suspicious {
+  border-left: 4px solid var(--gh-warning);
+}
+
+.intel-card.clean {
+  border-left: 4px solid var(--gh-success);
+}
+
+.intel-card.unknown {
+  border-left: 4px solid var(--gh-text-muted);
+}
+
+.intel-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.intel-icon {
+  font-size: 2rem;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(31, 111, 235, 0.1);
+  border-radius: 8px;
+}
+
+.intel-title {
+  flex: 1;
+}
+
+.intel-title h4 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  color: var(--gh-text);
+}
+
+.intel-verdict {
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.intel-verdict.malicious {
+  background: rgba(248, 81, 73, 0.1);
+  color: var(--gh-danger);
+}
+
+.intel-verdict.suspicious {
+  background: rgba(210, 153, 34, 0.1);
+  color: var(--gh-warning);
+}
+
+.intel-verdict.clean {
+  background: rgba(63, 185, 80, 0.1);
+  color: var(--gh-success);
+}
+
+.intel-verdict.unknown {
+  background: rgba(139, 148, 158, 0.1);
+  color: var(--gh-text-muted);
+}
+
+.confidence-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  min-width: 45px;
+  text-align: center;
+}
+
+.confidence-badge.high {
+  background: rgba(63, 185, 80, 0.1);
+  color: var(--gh-success);
+}
+
+.confidence-badge.medium {
+  background: rgba(210, 153, 34, 0.1);
+  color: var(--gh-warning);
+}
+
+.confidence-badge.low {
+  background: rgba(139, 148, 158, 0.1);
+  color: var(--gh-text-muted);
+}
+
+.intel-content {
+  font-size: 0.9rem;
+}
+
+.detail-item {
+  margin-bottom: 0.75rem;
+}
+
+.detail-item strong {
+  color: var(--gh-text);
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.tag {
+  background: rgba(31, 111, 235, 0.1);
+  color: var(--gh-accent);
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.pulse-info {
+  background: rgba(33, 38, 45, 0.5);
+  padding: 0.75rem;
+  border-radius: 6px;
+  border-left: 3px solid var(--gh-accent);
+}
+
+.pulse-name {
+  font-weight: 500;
+  color: var(--gh-text);
+  margin-bottom: 0.25rem;
+}
+
+.pulse-author {
+  font-size: 0.8rem;
+  color: var(--gh-text-muted);
+}
+
+.no-threat-info {
+  color: var(--gh-text-muted);
+  font-style: italic;
+  padding: 1rem;
+  text-align: center;
+  background: rgba(139, 148, 158, 0.05);
+  border-radius: 6px;
+}
+
+.status {
+  font-weight: 500;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+}
+
+.status.timeout {
+  background: rgba(210, 153, 34, 0.1);
+  color: var(--gh-warning);
+}
+
+.status.failed {
+  background: rgba(248, 81, 73, 0.1);
+  color: var(--gh-danger);
+}
+
+.no-data {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--gh-text-muted);
+}
+
+.no-data ul {
+  text-align: left;
+  display: inline-block;
+  margin-top: 1rem;
+}
+
+.no-data li {
+  margin-bottom: 0.5rem;
+}
+
+/* Vendor Analysis Enhancements */
+.vendor-stats {
+  background: rgba(33, 38, 45, 0.5);
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.vendor-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.malicious-count {
+  font-weight: 700;
+  color: var(--gh-danger);
+  font-size: 1.5rem;
+}
+
+.separator {
+  color: var(--gh-text-muted);
+  font-size: 1.2rem;
+}
+
+.total-count {
+  font-weight: 600;
+  color: var(--gh-text);
+  font-size: 1.2rem;
+}
+
+.label {
+  color: var(--gh-text-muted);
+  font-size: 0.9rem;
+  margin-left: 0.5rem;
+}
+
+.vendor-name {
+  font-weight: 500;
+  color: var(--gh-text);
+}
+
+.malicious-detection {
+  color: var(--gh-danger);
+  font-weight: 600;
+}
+
+.suspicious-detection {
+  color: var(--gh-warning);
+  font-weight: 600;
+}
+
+.clean-detection {
+  color: var(--gh-success);
+  font-weight: 500;
+}
+
+/* Enhanced Vendor Table Styling */
+.vendor-table-container {
+  max-height: 600px;
+  overflow-y: auto;
+  border: 1px solid var(--gh-border);
+  border-radius: 8px;
+  margin-top: 1rem;
+}
+
+.vendor-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.vendor-table thead {
+  background: var(--gh-surface);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.vendor-table th {
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid var(--gh-border);
+  color: var(--gh-text);
+}
+
+.vendor-table tbody tr {
+  border-bottom: 1px solid var(--gh-border);
+  transition: background-color 0.2s ease;
+}
+
+.vendor-table tbody tr:hover {
+  background: rgba(33, 38, 45, 0.3);
+}
+
+.vendor-table td {
+  padding: 0.75rem 1rem;
+  vertical-align: middle;
+}
+
+/* No Vendor Data Styling */
+.no-vendor-data {
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background: rgba(139, 148, 158, 0.05);
+  border-radius: 8px;
+  border: 2px dashed var(--gh-border);
+}
+
+.no-data-message h4 {
+  color: var(--gh-warning);
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+.no-data-message p {
+  color: var(--gh-text-muted);
+  margin-bottom: 1rem;
+}
+
+.no-data-message ul {
+  text-align: left;
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  color: var(--gh-text-muted);
+}
+
+.no-data-message li {
+  margin-bottom: 0.5rem;
+  padding-left: 0.5rem;
+}
+
+.suggestion {
+  background: rgba(31, 111, 235, 0.1);
+  padding: 1rem;
+  border-radius: 6px;
+  border-left: 4px solid var(--gh-accent);
+  text-align: left;
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.suggestion strong {
+  color: var(--gh-accent);
+}
+
+/* Enhanced Threat Intelligence Styles */
+.threat-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.threat-tag {
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.threat-tag.high {
+  background: rgba(248, 81, 73, 0.15);
+  color: var(--gh-danger);
+  border: 1px solid rgba(248, 81, 73, 0.3);
+}
+
+.threat-tag.medium {
+  background: rgba(210, 153, 34, 0.15);
+  color: var(--gh-warning);
+  border: 1px solid rgba(210, 153, 34, 0.3);
+}
+
+.ioc-list, .analysis-results, .coverage-stats, .network-analysis {
+  margin-top: 0.5rem;
+}
+
+.ioc-item, .analysis-results span, .coverage-stats span, .network-item {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.25rem;
+  background: rgba(33, 38, 45, 0.7);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  border-left: 3px solid var(--gh-accent);
+}
+
+.ttp-info {
+  background: rgba(33, 38, 45, 0.5);
+  padding: 0.75rem;
+  border-radius: 6px;
+  margin-top: 0.5rem;
+}
+
+.ttp-item {
+  font-family: 'Courier New', monospace;
+  font-size: 0.8rem;
+  color: var(--gh-accent);
+  margin-bottom: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: rgba(31, 111, 235, 0.1);
+  border-radius: 4px;
+}
+
+.malware-family {
+  background: rgba(248, 81, 73, 0.1);
+  color: var(--gh-danger);
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-weight: 600;
+  font-family: 'Courier New', monospace;
+}
+
+.distribution-info {
+  background: rgba(139, 148, 158, 0.1);
+  padding: 0.5rem;
+  border-radius: 6px;
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.metadata-grid > div {
+  background: rgba(33, 38, 45, 0.7);
+  padding: 0.5rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.behavior-indicators {
+  margin-top: 0.5rem;
+}
+
+.behavior-item {
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.behavior-item.danger {
+  background: rgba(248, 81, 73, 0.15);
+  border-left: 4px solid var(--gh-danger);
+}
+
+.behavior-item.warning {
+  background: rgba(210, 153, 34, 0.15);
+  border-left: 4px solid var(--gh-warning);
+}
+
+.behavior-item.info {
+  background: rgba(31, 111, 235, 0.15);
+  border-left: 4px solid var(--gh-accent);
+}
+
+.risk-metrics {
+  margin-top: 0.75rem;
+}
+
+.risk-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.risk-bar > span:first-child {
+  min-width: 120px;
+  font-weight: 500;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 8px;
+  background: rgba(139, 148, 158, 0.2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.progress.high {
+  background: linear-gradient(90deg, var(--gh-danger), #ff6b6b);
+}
+
+.progress.medium {
+  background: linear-gradient(90deg, var(--gh-warning), #ffd93d);
+}
+
+.progress.low {
+  background: linear-gradient(90deg, var(--gh-success), #51cf66);
+}
+
+.queue-info {
+  background: rgba(139, 148, 158, 0.1);
+  padding: 0.75rem;
+  border-radius: 6px;
+  margin-top: 0.5rem;
+}
+
+.queue-info span {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.status-active {
+  background: rgba(63, 185, 80, 0.15);
+  color: var(--gh-success);
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  font-weight: 500;
 }

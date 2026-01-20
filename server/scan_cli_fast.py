@@ -5,6 +5,7 @@ Handles timeouts and provides real results from working engines
 """
 
 import asyncio
+import aiohttp
 import sys
 import json
 import argparse
@@ -133,9 +134,9 @@ class FastMultiEngineScanner:
         api_tasks = []
         engine_names = []
         
-        # All 5 engines with proper API keys check
+        # All configured engines with proper API keys check
         if self.config.get("virustotal_api_key"):
-            api_tasks.append(asyncio.create_task(self._query_virustotal_safe(sha256)))
+            api_tasks.append(asyncio.create_task(self._query_virustotal_safe(sha256, file_data)))
             engine_names.append("VirusTotal")
             
         if self.config.get("hybrid_analysis_api_key"):
@@ -148,6 +149,15 @@ class FastMultiEngineScanner:
             
         if self.config.get("malwarebazaar_api_key"):
             api_tasks.append(asyncio.create_task(self._query_malwarebazaar_safe(sha256)))
+            engine_names.append("MalwareBazaar")
+            
+        if self.config.get("metadefender_api_key"):
+            api_tasks.append(asyncio.create_task(self._query_metadefender_safe(sha256)))
+            engine_names.append("MetaDefender")
+            
+        if self.config.get("abuseipdb_api_key"):
+            api_tasks.append(asyncio.create_task(self._query_abuseipdb_safe(sha256)))
+            engine_names.append("AbuseIPDB")
             engine_names.append("MalwareBazaar")
             
         if self.config.get("anyrun_api_key"):
@@ -296,64 +306,292 @@ class FastMultiEngineScanner:
         
         return result
     
-    async def _query_virustotal_safe(self, file_hash: str) -> dict:
-        """Query VirusTotal with timeout protection"""
+    async def _query_virustotal_safe(self, file_hash: str, file_data: bytes = None) -> dict:
+        """Query VirusTotal with timeout protection and file upload if needed"""
         import aiohttp
         
         try:
             timeout = aiohttp.ClientTimeout(total=300)  # 5 minutes for VirusTotal comprehensive analysis
             async with aiohttp.ClientSession(timeout=timeout) as session:
+                # First, try to get existing analysis
                 url = f"https://www.virustotal.com/api/v3/files/{file_hash}"
                 headers = {"x-apikey": self.config["virustotal_api_key"]}
                 
                 async with session.get(url, headers=headers) as response:
                     if response.status == 200:
+                        # File exists, get the analysis
                         data = await response.json()
-                        attributes = data.get("data", {}).get("attributes", {})
-                        stats = attributes.get("last_analysis_stats", {})
-                        
-                        malicious = stats.get("malicious", 0)
-                        suspicious = stats.get("suspicious", 0) 
-                        total = sum(stats.values()) if stats else 0
-                        
-                        verdict = "clean"
-                        confidence = 70
-                        
-                        if malicious > 0:
-                            verdict = "malicious"
-                            confidence = min(70 + (malicious * 2), 95)
-                        elif suspicious > 0:
-                            verdict = "suspicious" 
-                            confidence = 60
-                        
-                        return {
-                            "engine": "VirusTotalAPI",
-                            "verdict": verdict,
-                            "confidence": confidence,
-                            "details": {
-                                "malicious_count": malicious,
-                                "suspicious_count": suspicious,
-                                "total_engines": total,
-                                "detection_ratio": f"{malicious}/{total}"
-                            },
-                            "status": "completed"
-                        }
+                        return self._process_virustotal_response(data)
+                    elif response.status == 404 and file_data:
+                        # File not found, upload it for analysis
+                        self.logger.info("File not in VirusTotal database, uploading for analysis...")
+                        return await self._upload_to_virustotal(session, file_data)
                     elif response.status == 404:
                         return {
                             "engine": "VirusTotalAPI",
                             "verdict": "unknown",
-                            "confidence": 50,
-                            "details": {"message": "File not found in VirusTotal database"},
+                            "confidence": 0,
+                            "details": {"message": "Hash not found in VirusTotal database"},
+                            "status": "completed"
+                        }
+                    else:
+                        return {
+                            "engine": "VirusTotalAPI",
+                            "verdict": "unknown",
+                            "confidence": 25,
+                            "details": {"message": f"HTTP {response.status} from VirusTotal"},
                             "status": "completed"
                         }
                         
         except asyncio.TimeoutError:
-            self.logger.warning("VirusTotal timeout - treating as slow, not failed")
             return {"engine": "VirusTotalAPI", "status": "timeout", "reason": "response_timeout"}
         except Exception as e:
-            self.logger.error(f"VirusTotal technical error: {e}")
             return {"engine": "VirusTotalAPI", "status": "failed", "reason": "technical_error", "error": str(e)}
-    
+
+    async def _upload_to_virustotal(self, session, file_data: bytes) -> dict:
+        """Upload file to VirusTotal for analysis"""
+        try:
+            # Upload the file
+            upload_url = "https://www.virustotal.com/api/v3/files"
+            headers = {"x-apikey": self.config["virustotal_api_key"]}
+            
+            form_data = aiohttp.FormData()
+            form_data.add_field('file', file_data, filename='sample.bin')
+            
+            async with session.post(upload_url, headers=headers, data=form_data) as upload_response:
+                if upload_response.status == 200:
+                    upload_result = await upload_response.json()
+                    analysis_id = upload_result.get("data", {}).get("id")
+                    
+                    if analysis_id:
+                        # Wait for analysis to complete
+                        self.logger.info(f"File uploaded to VirusTotal, analysis ID: {analysis_id}, waiting for results...")
+                        return await self._wait_for_virustotal_analysis(session, analysis_id)
+                    else:
+                        return {
+                            "engine": "VirusTotalAPI",
+                            "verdict": "unknown", 
+                            "confidence": 10,
+                            "details": {"message": "Upload successful but no analysis ID received"},
+                            "status": "completed"
+                        }
+                else:
+                    return {
+                        "engine": "VirusTotalAPI",
+                        "verdict": "unknown",
+                        "confidence": 15,
+                        "details": {"message": f"Upload failed with status {upload_response.status}"},
+                        "status": "completed"
+                    }
+                    
+        except Exception as e:
+            return {
+                "engine": "VirusTotalAPI",
+                "verdict": "unknown",
+                "confidence": 5,
+                "details": {"message": f"Upload error: {str(e)}"},
+                "status": "completed"
+            }
+
+    async def _wait_for_virustotal_analysis(self, session, analysis_id: str) -> dict:
+        """Wait for VirusTotal analysis to complete"""
+        max_attempts = 30  # 5 minutes max (10 second intervals)
+        attempt = 0
+        
+        while attempt < max_attempts:
+            try:
+                analysis_url = f"https://www.virustotal.com/api/v3/analyses/{analysis_id}"
+                headers = {"x-apikey": self.config["virustotal_api_key"]}
+                
+                async with session.get(analysis_url, headers=headers) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        attributes = data.get("data", {}).get("attributes", {})
+                        status = attributes.get("status")
+                        
+                        if status == "completed":
+                            self.logger.info("VirusTotal analysis completed!")
+                            # Get the file analysis results
+                            file_id = attributes.get("meta", {}).get("file_info", {}).get("sha256")
+                            if file_id:
+                                return await self._get_virustotal_file_results(session, file_id)
+                            else:
+                                return self._process_virustotal_analysis_response(data)
+                        elif status in ["queued", "running"]:
+                            self.logger.info(f"VirusTotal analysis in progress... ({attempt + 1}/30)")
+                            await asyncio.sleep(10)  # Wait 10 seconds
+                            attempt += 1
+                        else:
+                            return {
+                                "engine": "VirusTotalAPI",
+                                "verdict": "unknown",
+                                "confidence": 20,
+                                "details": {"message": f"Analysis failed with status: {status}"},
+                                "status": "completed"
+                            }
+                    else:
+                        return {
+                            "engine": "VirusTotalAPI", 
+                            "verdict": "unknown",
+                            "confidence": 15,
+                            "details": {"message": f"Analysis check failed: HTTP {response.status}"},
+                            "status": "completed"
+                        }
+                        
+            except Exception as e:
+                return {
+                    "engine": "VirusTotalAPI",
+                    "verdict": "unknown", 
+                    "confidence": 10,
+                    "details": {"message": f"Analysis polling error: {str(e)}"},
+                    "status": "completed"
+                }
+        
+        # Timeout after 5 minutes
+        return {
+            "engine": "VirusTotalAPI",
+            "verdict": "unknown",
+            "confidence": 30,
+            "details": {"message": "Analysis timeout - VirusTotal is still processing (try again later)"},
+            "status": "completed"
+        }
+
+    async def _get_virustotal_file_results(self, session, file_hash: str) -> dict:
+        """Get the final file analysis results from VirusTotal"""
+        try:
+            url = f"https://www.virustotal.com/api/v3/files/{file_hash}"
+            headers = {"x-apikey": self.config["virustotal_api_key"]}
+            
+            async with session.get(url, headers=headers) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    return self._process_virustotal_response(data)
+                else:
+                    return {
+                        "engine": "VirusTotalAPI",
+                        "verdict": "unknown",
+                        "confidence": 25,
+                        "details": {"message": f"Failed to get results: HTTP {response.status}"},
+                        "status": "completed"
+                    }
+                    
+        except Exception as e:
+            return {
+                "engine": "VirusTotalAPI",
+                "verdict": "unknown",
+                "confidence": 20,
+                "details": {"message": f"Results fetch error: {str(e)}"},
+                "status": "completed"
+            }
+
+    def _process_virustotal_response(self, data: dict) -> dict:
+        """Process VirusTotal API response into our standard format"""
+        try:
+            attributes = data.get("data", {}).get("attributes", {})
+            stats = attributes.get("last_analysis_stats", {})
+            
+            malicious = stats.get("malicious", 0)
+            suspicious = stats.get("suspicious", 0) 
+            total = sum(stats.values()) if stats else 0
+            
+            verdict = "clean"
+            confidence = 70
+            
+            if malicious > 0:
+                verdict = "malicious"
+                confidence = min(70 + (malicious * 2), 95)
+            elif suspicious > 0:
+                verdict = "suspicious" 
+                confidence = 60
+            
+            # Extract detailed vendor results for frontend
+            vendor_results = attributes.get("last_analysis_results", {})
+            vendor_results_list = []
+            
+            if vendor_results:
+                for engine_name, result_data in vendor_results.items():
+                    vendor_results_list.append({
+                        "engine_name": engine_name,
+                        "category": result_data.get("category", "undetected"),
+                        "result": result_data.get("result") or "Clean",
+                        "engine_version": result_data.get("engine_version", ""),
+                        "engine_update": result_data.get("engine_update", ""),
+                        "verdict": "malicious" if result_data.get("category") == "malicious" else
+                                 "suspicious" if result_data.get("category") == "suspicious" else "clean"
+                    })
+            
+            return {
+                "engine": "VirusTotalAPI",
+                "verdict": verdict,
+                "confidence": confidence,
+                "details": {
+                    "malicious_count": malicious,
+                    "suspicious_count": suspicious,
+                    "total_engines": total,
+                    "detection_ratio": f"{malicious}/{total}",
+                    "vendor_analysis": {engine["engine_name"]: {
+                        "category": engine["category"],
+                        "result": engine["result"],
+                        "engine_version": engine["engine_version"],
+                        "engine_update": engine["engine_update"]
+                    } for engine in vendor_results_list},
+                    "vendor_results_list": vendor_results_list  # This is the key for frontend
+                },
+                "status": "completed"
+            }
+            
+        except Exception as e:
+            return {
+                "engine": "VirusTotalAPI",
+                "verdict": "unknown",
+                "confidence": 10,
+                "details": {"message": f"Response processing error: {str(e)}"},
+                "status": "completed"
+            }
+
+    def _process_virustotal_analysis_response(self, data: dict) -> dict:
+        """Process VirusTotal analysis response (when waiting for completion)"""
+        try:
+            attributes = data.get("data", {}).get("attributes", {})
+            stats = attributes.get("stats", {})
+            
+            malicious = stats.get("malicious", 0)
+            suspicious = stats.get("suspicious", 0) 
+            total = sum(stats.values()) if stats else 0
+            
+            verdict = "clean"
+            confidence = 70
+            
+            if malicious > 0:
+                verdict = "malicious"
+                confidence = min(70 + (malicious * 2), 95)
+            elif suspicious > 0:
+                verdict = "suspicious" 
+                confidence = 60
+            
+            return {
+                "engine": "VirusTotalAPI",
+                "verdict": verdict,
+                "confidence": confidence,
+                "details": {
+                    "malicious_count": malicious,
+                    "suspicious_count": suspicious,
+                    "total_engines": total,
+                    "detection_ratio": f"{malicious}/{total}",
+                    "analysis_status": "completed"
+                },
+                "status": "completed"
+            }
+            
+        except Exception as e:
+            return {
+                "engine": "VirusTotalAPI",
+                "verdict": "unknown",
+                "confidence": 15,
+                "details": {"message": f"Analysis response processing error: {str(e)}"},
+                "status": "completed"
+            }
+
     async def _query_hybrid_analysis_safe(self, file_hash: str) -> dict:
         """Query Hybrid Analysis API"""
         import aiohttp
@@ -537,6 +775,96 @@ class FastMultiEngineScanner:
             return {"engine": "AnyRunAPI", "status": "timeout", "reason": "response_timeout"}
         except Exception as e:
             return {"engine": "AnyRunAPI", "status": "failed", "reason": "technical_error", "error": str(e)}
+
+    async def _query_metadefender_safe(self, file_hash: str) -> dict:
+        """Query MetaDefender with timeout protection"""
+        import aiohttp
+        
+        try:
+            timeout = aiohttp.ClientTimeout(total=300)  # 5 minutes for MetaDefender multi-engine scan
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                url = f"https://api.metadefender.com/v4/hash/{file_hash}"
+                headers = {"apikey": self.config["metadefender_api_key"]}
+                
+                async with session.get(url, headers=headers) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        scan_results = data.get("scan_results", {})
+                        
+                        total_avs = scan_results.get("total_avs", 0)
+                        total_detected_avs = scan_results.get("total_detected_avs", 0)
+                        
+                        verdict = "clean"
+                        confidence = 75
+                        
+                        if total_detected_avs > 0:
+                            verdict = "malicious"
+                            confidence = min(75 + (total_detected_avs * 3), 95)
+                        
+                        # Extract vendor details for enhanced results
+                        scan_details = scan_results.get("scan_details", {})
+                        vendor_detections = []
+                        for engine_name, engine_data in scan_details.items():
+                            if isinstance(engine_data, dict) and engine_data.get("threat_found"):
+                                vendor_detections.append({
+                                    "engine": engine_name,
+                                    "threat": engine_data.get("threat_found", ""),
+                                    "result_code": engine_data.get("scan_result_i", 0)
+                                })
+                        
+                        return {
+                            "engine": "MetaDefenderAPI",
+                            "verdict": verdict,
+                            "confidence": confidence,
+                            "details": {
+                                "total_engines": total_avs,
+                                "detected_engines": total_detected_avs,
+                                "detection_ratio": f"{total_detected_avs}/{total_avs}",
+                                "vendor_detections": vendor_detections[:10],  # Top 10 detections
+                                "scan_time": scan_results.get("scan_time_iso", "")
+                            },
+                            "status": "completed"
+                        }
+                    elif response.status == 404:
+                        return {
+                            "engine": "MetaDefenderAPI",
+                            "verdict": "unknown",
+                            "confidence": 0,
+                            "details": {"message": "Hash not found"},
+                            "status": "completed"
+                        }
+                    else:
+                        return {
+                            "engine": "MetaDefenderAPI",
+                            "verdict": "unknown",
+                            "confidence": 25,
+                            "details": {"message": f"HTTP {response.status} from MetaDefender"},
+                            "status": "completed"
+                        }
+                        
+        except asyncio.TimeoutError:
+            return {"engine": "MetaDefenderAPI", "status": "timeout", "reason": "response_timeout"}
+        except Exception as e:
+            return {"engine": "MetaDefenderAPI", "status": "failed", "reason": "technical_error", "error": str(e)}
+
+    async def _query_abuseipdb_safe(self, file_hash: str) -> dict:
+        """Query AbuseIPDB with contextual information"""
+        try:
+            # AbuseIPDB doesn't analyze file hashes directly, so provide contextual response
+            return {
+                "engine": "AbuseIPDBAPI", 
+                "verdict": "unknown",
+                "confidence": 10,
+                "details": {
+                    "message": "AbuseIPDB provides IP reputation analysis, not file hash analysis",
+                    "service_type": "IP reputation and threat intelligence",
+                    "note": "This API would be used for analyzing IPs found in file metadata or network connections"
+                },
+                "status": "completed"
+            }
+            
+        except Exception as e:
+            return {"engine": "AbuseIPDBAPI", "status": "failed", "reason": "technical_error", "error": str(e)}
 import time
 
 async def main():
@@ -590,13 +918,15 @@ async def main():
             print(json.dumps(error_result))
             sys.exit(1)
         
-        # Initialize scanner with all 5 engine configurations
+        # Initialize scanner with all available engine configurations
         config = {
             "virustotal_api_key": os.getenv("VIRUSTOTAL_API_KEY"),
             "hybrid_analysis_api_key": os.getenv("HYBRID_ANALYSIS_API_KEY"),
             "otx_api_key": os.getenv("OTX_API_KEY"),
             "malwarebazaar_api_key": os.getenv("MALWAREBAZAAR_API_KEY"),
             "anyrun_api_key": os.getenv("ANYRUN_API_KEY"),
+            "metadefender_api_key": os.getenv("METADEFENDER_API_KEY"),
+            "abuseipdb_api_key": os.getenv("ABUSEIPDB_API_KEY"),
         }
         
         # Log configured engines

@@ -357,9 +357,60 @@ class VirusTotalAPI(BaseAPI):
                 "tlsh": attributes.get("tlsh", "")
             }
             
-            # Add top detections
+            # Add comprehensive vendor results from VirusTotal scan results
+            last_analysis_results = attributes.get("last_analysis_results", {})
+            if last_analysis_results:
+                positive_detections = {}
+                all_detections = {}
+                
+                for engine_name, result_data in last_analysis_results.items():
+                    category = result_data.get("category", "")
+                    result_text = result_data.get("result", "Clean")
+                    engine_version = result_data.get("engine_version", "")
+                    engine_update = result_data.get("engine_update", "")
+                    
+                    # Store all detection results for comprehensive vendor analysis
+                    all_detections[engine_name] = {
+                        "category": category,
+                        "result": result_text,
+                        "engine_version": engine_version,
+                        "engine_update": engine_update,
+                        "method": result_data.get("method", ""),
+                        "engine_name": engine_name
+                    }
+                    
+                    # Collect positive detections (malicious/suspicious)
+                    if category in ["malicious", "suspicious"]:
+                        positive_detections[engine_name] = {
+                            "category": category,
+                            "result": result_text,
+                            "engine_version": engine_version,
+                            "engine_update": engine_update
+                        }
+                
+                # Add comprehensive vendor results - THIS IS THE KEY FIX
+                details["vendor_analysis"] = all_detections
+                details["positive_detections"] = positive_detections
+                details["total_vendor_engines"] = len(all_detections)
+                details["positive_vendor_count"] = len(positive_detections)
+                
+                # Also add a structured format for easier frontend consumption
+                details["vendor_results_list"] = [
+                    {
+                        "engine_name": engine_name,
+                        "category": engine_data["category"],
+                        "result": engine_data["result"],
+                        "engine_version": engine_data["engine_version"],
+                        "engine_update": engine_data["engine_update"],
+                        "verdict": "malicious" if engine_data["category"] == "malicious" else
+                                 "suspicious" if engine_data["category"] == "suspicious" else "clean"
+                    }
+                    for engine_name, engine_data in all_detections.items()
+                ]
+            
+            # Legacy scan format support (for older API versions)
             scans = attributes.get("scans", {})
-            if scans:
+            if scans and not last_analysis_results:
                 positive_detections = {
                     engine: result for engine, result in scans.items()
                     if result.get("category") in ["malicious", "suspicious"]

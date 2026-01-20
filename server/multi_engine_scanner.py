@@ -24,6 +24,7 @@ from core.logging_system import get_logger, log_analysis_activity
 from apis.base_api import BaseAPI
 from apis.sandbox_apis import HybridAnalysisAPI, AnyRunAPI
 from apis.threat_intel_apis import AlienVaultOTXAPI, MalwareBazaarAPI, VirusTotalAPI
+from apis.security_vendor_apis import MetaDefenderAPI, AbuseIPDBAPI
 from aggregator import MultiEngineAggregator
 from cache_manager import get_cache_manager
 
@@ -96,6 +97,22 @@ class MultiEngineScanner:
                 self.logger.info("[OK] AlienVault OTX API initialized")
             else:
                 self.logger.warning("[WARNING] AlienVault OTX API key not configured")
+            
+            # MetaDefender API (OPSWAT) 
+            metadefender_key = self.config.get("metadefender_api_key") or os.getenv("METADEFENDER_API_KEY")
+            if metadefender_key:
+                engines.append(MetaDefenderAPI(metadefender_key))
+                self.logger.info("[OK] MetaDefender API initialized")
+            else:
+                self.logger.warning("[WARNING] MetaDefender API key not configured")
+            
+            # AbuseIPDB API (contextual threat intelligence)
+            abuseipdb_key = self.config.get("abuseipdb_api_key") or os.getenv("ABUSEIPDB_API_KEY")
+            if abuseipdb_key:
+                engines.append(AbuseIPDBAPI(abuseipdb_key))
+                self.logger.info("[OK] AbuseIPDB API initialized")
+            else:
+                self.logger.warning("[WARNING] AbuseIPDB API key not configured")
             
         except Exception as e:
             self.logger.error(f"Error initializing API engines: {str(e)}")
