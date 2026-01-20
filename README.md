@@ -250,8 +250,7 @@ This project is licensed under the ISC License.
 
 ## 👨‍💻 Author
 
-**Aditya Pawade** - adityapawade30@gmail.com  
-**Suyash Jadhav** - jadhavsuyash34@gmail.com  
+**Aditya Pawade** - adityapawade30@gmail.com   
 Final Year Project - Neurosec Malware Scanner
 
 ## 🤝 Contributing
